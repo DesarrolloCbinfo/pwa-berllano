@@ -53,6 +53,24 @@ export const RecepcionMercanciaAdministracionApis = {
 
     return `/api/PedidosProveedores/sp_update_recepcion_administracion?${params.toString()}`;
   },
+  cambiarClave: (id: number, claveProd: string) => {
+    const idNormalizado = Math.trunc(Number(id));
+    const clave = String(claveProd ?? "").trim();
+
+    if (!Number.isFinite(idNormalizado) || idNormalizado <= 0) {
+      throw new Error("El id debe ser mayor a 0.");
+    }
+    if (!clave) {
+      throw new Error("La clave del producto es obligatoria.");
+    }
+
+    const params = new URLSearchParams({
+      id: String(idNormalizado),
+      clave_prod: clave,
+    });
+
+    return `/api/PedidosProveedores/sp_update_clave_recepcion_administracion?${params.toString()}`;
+  },
   finalizarAdministracion: (folio: number, cveSucursal: number) => {
     const folioNormalizado = Math.trunc(folio);
     const sucursalNormalizada = Math.trunc(cveSucursal);

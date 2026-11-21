@@ -6,6 +6,7 @@ export interface RecepcionAdministracionRow {
   fecha_recepcion: string | null;
   clave_prod: string;
   descripcion: string;
+  en_catalogo: boolean | number | null;
   proveedor: string;
   cantidad: number;
   cantidad_administracion: number;

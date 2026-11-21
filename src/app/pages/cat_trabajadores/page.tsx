@@ -51,6 +51,9 @@ import {
 import { SelectChangeEvent } from '@mui/material';
 
 import useConsumoApi from '../../../hooks/useConsumoApi';
+import useConsumoWorker from '../../../hooks/useConsumoWorker';
+import useSession from '../../../hooks/useSession';
+import { useWorkerStore } from '../../../context/useWorkerStore';
 import { IUsuario } from '../../../interfaces/IUsuario';
 import { useSessionContext } from '../../../context/SessionProvider'; // <--- Importamos la sesión
 
@@ -183,7 +186,23 @@ function CatTrabajadoresWrapper() {
 
 export default function CatTrabajadores() {
   const { consumoApi } = useConsumoApi();
+  const { enrolarHuellaWorker, verificarHuellaWorker, identificarHuellaWorker } = useConsumoWorker();
+  const sincronizarContextoWorker = useWorkerStore((s) => s.sincronizarContexto);
+  const equipoActivoWorker = useWorkerStore((s) => s.equipoActivo);
+  const modalSeleccionAbiertoWorker = useWorkerStore((s) => s.modalSeleccionAbierto);
+  const cerrarModalWorker = useWorkerStore((s) => s.cerrarModal);
+  const [enrolandoHuella, setEnrolandoHuella] = useState(false);
+  const [verificandoHuella, setVerificandoHuella] = useState(false);
+  const [identificandoHuella, setIdentificandoHuella] = useState(false);
+
   const { session } = useSessionContext(); // <--- Extraemos la sesión
+
+  useEffect(() => {
+    const idEmpresa = session?.cia || session?.idCia || 0;
+    if (idEmpresa && session?.sucursal) {
+      sincronizarContextoWorker(idEmpresa, session.sucursal);
+    }
+  }, [session?.cia, session?.idCia, session?.sucursal, sincronizarContextoWorker]);
 
   // --- ESTADOS ---
   const [rows, setRows] = useState<TrabajadorRow[]>([]);
@@ -701,6 +720,53 @@ export default function CatTrabajadores() {
       (d) => d.clave_departamento === clave,
     );
     return dpto ? dpto.descripcion_departamento : String(clave);
+  };
+
+  const handleRegistrarHuella = async () => {
+    if (!formData.claveEmpleado) {
+      Swal.fire({ icon: 'warning', title: 'Selecciona un trabajador', text: 'Primero selecciona o guarda un trabajador con clave de empleado.' });
+      return;
+    }
+    setEnrolandoHuella(true);
+    try {
+      const template = await enrolarHuellaWorker(formData.claveEmpleado);
+      if (template) {
+        Swal.fire({ icon: 'success', title: 'Huella registrada', text: 'La huella se capturó y guardó correctamente.' });
+      }
+    } finally {
+      setEnrolandoHuella(false);
+    }
+  };
+
+  const handleVerificarHuella = async () => {
+    if (!formData.claveEmpleado) {
+      Swal.fire({ icon: 'warning', title: 'Selecciona un trabajador', text: 'Primero selecciona un trabajador con clave de empleado.' });
+      return;
+    }
+    setVerificandoHuella(true);
+    try {
+      const resultado = await verificarHuellaWorker(formData.claveEmpleado);
+      if (resultado === null) return;
+      if (resultado === 1) {
+        Swal.fire({ icon: 'success', title: 'Coincide', text: 'La huella coincide con el trabajador.' });
+      } else {
+        Swal.fire({ icon: 'warning', title: 'No coincide', text: 'La huella no coincide con el trabajador.' });
+      }
+    } finally {
+      setVerificandoHuella(false);
+    }
+  };
+
+  const handleIdentificarHuella = async () => {
+    setIdentificandoHuella(true);
+    try {
+      const clave = await identificarHuellaWorker();
+      if (clave) {
+        Swal.fire({ icon: 'success', title: 'Identificado', text: `Huella identificada: ${clave}` });
+      }
+    } finally {
+      setIdentificandoHuella(false);
+    }
   };
 
   const handleInputChange = (
@@ -1456,8 +1522,14 @@ export default function CatTrabajadores() {
               </Grid>
               <Grid item xs={12} md={8}>
                 <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-                  <Button variant='outlined' size='small' sx={{ textTransform: 'none', color: '#1a365d', borderColor: '#1a365d', borderRadius: '8px', px: 3, py: 1, '&:hover': { bgcolor: 'rgba(26, 54, 93, 0.05)' } }}>
-                    Registro de Huella Digital
+                  <Button variant='outlined' size='small' disabled={enrolandoHuella || !formData.claveEmpleado} onClick={handleRegistrarHuella} sx={{ textTransform: 'none', color: '#1a365d', borderColor: '#1a365d', borderRadius: '8px', px: 3, py: 1, '&:hover': { bgcolor: 'rgba(26, 54, 93, 0.05)' } }}>
+                    {enrolandoHuella ? 'Capturando huella...' : 'Registro de Huella Digital'}
+                  </Button>
+                  <Button variant='outlined' size='small' disabled={verificandoHuella || !formData.claveEmpleado} onClick={handleVerificarHuella} sx={{ textTransform: 'none', color: '#1a365d', borderColor: '#1a365d', borderRadius: '8px', px: 3, py: 1, '&:hover': { bgcolor: 'rgba(26, 54, 93, 0.05)' } }}>
+                    {verificandoHuella ? 'Verificando...' : 'Verificar Huella'}
+                  </Button>
+                  <Button variant='outlined' size='small' disabled={identificandoHuella} onClick={handleIdentificarHuella} sx={{ textTransform: 'none', color: '#1a365d', borderColor: '#1a365d', borderRadius: '8px', px: 3, py: 1, '&:hover': { bgcolor: 'rgba(26, 54, 93, 0.05)' } }}>
+                    {identificandoHuella ? 'Identificando...' : 'Identificar por Huella'}
                   </Button>
                   <Button variant='outlined' size='small' sx={{ textTransform: 'none', color: '#1a365d', borderColor: '#1a365d', borderRadius: '8px', px: 3, py: 1, '&:hover': { bgcolor: 'rgba(26, 54, 93, 0.05)' } }}>
                     Consulta y Registro de Fotografías

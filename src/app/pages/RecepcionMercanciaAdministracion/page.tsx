@@ -25,6 +25,8 @@ import SucursalSelector from "../../../components/selectores/SucursalSelector";
 import type { SucursalOption } from "../../../components/selectores/SucursalSelector";
 import AdministracionTable from "../../../features/RecepcionMercanciaAdministracion/components/AdministracionTable";
 import type { AdministracionTableHandle } from "../../../features/RecepcionMercanciaAdministracion/components/AdministracionTable";
+import CambiarClaveDialog from "../../../features/RecepcionMercanciaAdministracion/components/CambiarClaveDialog";
+import ProductoAltaDialog from "../../../features/CatalogoProductos/components/ProductoAltaDialog";
 import { RecepcionMercanciaAdministracionApis } from "../../../features/RecepcionMercanciaAdministracion/apis/RecepcionMercanciaAdministracionApis";
 import type {
   ActualizarRecepcionAdministracionPayload,
@@ -52,6 +54,17 @@ function formatearMoneda(valor: number) {
     style: "currency",
     currency: "MXN",
   });
+}
+
+function limpiarDescripcionCatalogo(valor: string) {
+  return valor
+    .replace(/\s*\(Producto no encontrado en catálogo\)\s*$/i, "")
+    .trim();
+}
+
+function esEstatusAplicado(estatus: string | null | undefined) {
+  const valor = String(estatus ?? "").trim().toLowerCase();
+  return valor === "aplicada" || valor === "aplicadas";
 }
 
 function formatearFecha(valor: string | null) {
@@ -140,6 +153,10 @@ export default function RecepcionMercanciaAdministracionPage() {
   const [folioAplicado, setFolioAplicado] = useState(0);
   const [guardando, setGuardando] = useState(false);
   const [finalizando, setFinalizando] = useState(false);
+  const [filaCatalogo, setFilaCatalogo] =
+    useState<RecepcionAdministracionRow | null>(null);
+  const [filaCambioClave, setFilaCambioClave] =
+    useState<RecepcionAdministracionRow | null>(null);
   const [notif, setNotif] = useState<Notificacion>({
     open: false,
     severity: "success",
@@ -175,6 +192,11 @@ export default function RecepcionMercanciaAdministracionPage() {
           row.administracion_terminada === true ||
           row.administracion_terminada === 1
       ),
+    [rows]
+  );
+
+  const administracionAplicada = useMemo(
+    () => rows.some((row) => esEstatusAplicado(row.estatus)),
     [rows]
   );
 
@@ -300,6 +322,16 @@ export default function RecepcionMercanciaAdministracionPage() {
       return;
     }
 
+    if (administracionAplicada) {
+      setNotif({
+        open: true,
+        severity: "error",
+        message:
+          "El folio ya tiene estatus aplicado y no se puede terminar.",
+      });
+      return;
+    }
+
     const confirmacion = await Swal.fire({
       title: "¿Terminar administración?",
       text: `Se finalizará la administración del folio ${folioAplicado}. Después de finalizar, los registros quedarán en sólo lectura.`,
@@ -348,6 +380,11 @@ export default function RecepcionMercanciaAdministracionPage() {
 
   const handleCloseNotif = () => {
     setNotif((prev) => ({ ...prev, open: false }));
+  };
+
+  const handleCatalogoActualizado = async (mensaje: string) => {
+    setNotif({ open: true, severity: "success", message: mensaje });
+    await administracionQuery.refetch();
   };
 
   const resumen = rows[0];
@@ -505,6 +542,8 @@ export default function RecepcionMercanciaAdministracionPage() {
               rows={rows}
               cargando={administracionQuery.isLoading}
               deshabilitarBotones={guardando || finalizando}
+              onAgregarAlCatalogo={setFilaCatalogo}
+              onCambiarClave={setFilaCambioClave}
             />
 
             {rows.length > 0 && (
@@ -577,7 +616,13 @@ export default function RecepcionMercanciaAdministracionPage() {
                     guardando ||
                     finalizando ||
                     administracionQuery.isFetching ||
-                    administracionTerminada
+                    administracionTerminada ||
+                    administracionAplicada
+                  }
+                  title={
+                    administracionAplicada
+                      ? "El folio ya está aplicado y no se puede terminar."
+                      : undefined
                   }
                   sx={{ textTransform: "none", fontWeight: 600 }}
                 >
@@ -588,6 +633,41 @@ export default function RecepcionMercanciaAdministracionPage() {
           </Stack>
         </CardContent>
       </Card>
+
+      <ProductoAltaDialog
+        open={filaCatalogo !== null}
+        clave={filaCatalogo?.clave_prod ?? ""}
+        descripcion={limpiarDescripcionCatalogo(
+          filaCatalogo?.descripcion ?? ""
+        )}
+        sucursalOrigen={
+          filaCatalogo?.sucursal_destino || sucursalAplicada || sucursalSesionId
+        }
+        onClose={() => setFilaCatalogo(null)}
+        onSaved={() =>
+          void handleCatalogoActualizado(
+            "Producto agregado al catálogo correctamente."
+          )
+        }
+      />
+
+      <CambiarClaveDialog
+        open={filaCambioClave !== null}
+        id={filaCambioClave?.id ?? 0}
+        claveActual={filaCambioClave?.clave_prod ?? ""}
+        descripcionActual={limpiarDescripcionCatalogo(
+          filaCambioClave?.descripcion ?? ""
+        )}
+        sucursal={
+          filaCambioClave?.sucursal_destino || sucursalAplicada || sucursalSesionId
+        }
+        onClose={() => setFilaCambioClave(null)}
+        onSaved={() =>
+          void handleCatalogoActualizado(
+            "Clave de la recepción actualizada correctamente."
+          )
+        }
+      />
 
       <Snackbar
         open={notif.open}

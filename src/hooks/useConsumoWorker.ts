@@ -7,6 +7,7 @@ import type {
   ITicketLinea,
   IWorkerIdentidad,
   TipoRecursoWorker,
+  IBiometriaIdentificarResponse,
 } from "../interfaces/workerInterfaces";
 import { useWorkerStore } from "../context/useWorkerStore";
 
@@ -14,6 +15,7 @@ const WORKER_KEY = import.meta.env.VITE_WORKER_KEY ?? "CAMBIAR_EN_INSTALACION";
 const TIMEOUT_MS_DEFAULT = 30_000;
 // El pinpad puede tardar ~60s esperando la tarjeta antes de responder.
 const TIMEOUT_MS_TERMINAL = 90_000;
+const TIMEOUT_MS_BIOMETRIA = 180_000;
 
 // Body de POST /api/terminal/cobro (snake_case, contrato del worker).
 export interface CobroTerminalRequest {
@@ -74,10 +76,17 @@ const mostrarError = (error: AxiosError): void => {
   } else if (status === 401) {
     Swal.fire({
       icon: "error",
-      title: "Sin autorización",
-      text: "La llave del worker no coincide. Revisa la configuración (VITE_WORKER_KEY).",
+      title: "Sin autorizaciA3n",
+      text: "La llave del worker no coincide. Revisa la configuraciA3n (VITE_WORKER_KEY).",
+    });
+  } else if (status === 404) {
+    Swal.fire({
+      icon: "info",
+      title: "Sin coincidencia",
+      text: mensajeServidor || "Huella no identificada en el padrón.",
     });
   } else {
+
     Swal.fire({
       icon: "error",
       title: "Sin conexión al Worker",
@@ -91,11 +100,12 @@ const mostrarError = (error: AxiosError): void => {
 // Ejecuta una peticion contra el worker intentando primero la IP LAN y, si
 // falla por red, una vez mas contra el hostname mDNS (.local) que sirve de
 // respaldo para tablets/iPads en el mismo Wi-Fi.
-const ejecutarPeticionWorker = async (
+const ejecutarPeticionWorker = async <T = any>(
   resuelto: IRecursoResuelto,
   config: Omit<AxiosRequestConfig, "baseURL">,
   timeoutMs = TIMEOUT_MS_DEFAULT
-): Promise<AxiosResponse> => {
+  ): Promise<AxiosResponse<T>> => {
+
   const cfg = (base: string): AxiosRequestConfig => ({
     ...config,
     baseURL: base,
@@ -104,11 +114,13 @@ const ejecutarPeticionWorker = async (
   });
 
   try {
-    return await axios.request(cfg(resuelto.urlPrimaria));
+      return await axios.request<T>(cfg(resuelto.urlPrimaria));
+
   } catch (e) {
     const error = e as AxiosError;
     if (esErrorRed(error) && resuelto.urlFallbackMdns) {
-      return await axios.request(cfg(resuelto.urlFallbackMdns));
+        return await axios.request<T>(cfg(resuelto.urlFallbackMdns));
+
     }
     throw error;
   }
@@ -248,11 +260,98 @@ export const useConsumoWorker = () => {
     [resolverYMostrar]
   );
 
+  const enrolarHuellaWorker = useCallback(
+    async (empleado: string): Promise<string | null> => {
+      const resuelto = resolverYMostrar("LectorHuella");
+      if (!resuelto) return null;
+
+      try {
+        const { data } = await ejecutarPeticionWorker<string>(
+          resuelto,
+          {
+            method: "POST",
+            url: "/api/biometria/huella",
+            data: { empleado },
+          },
+          TIMEOUT_MS_BIOMETRIA
+        );
+        return data;
+      } catch (e) {
+        mostrarError(e as AxiosError);
+        return null;
+      }
+    },
+    [resolverYMostrar]
+  );
+
+  const verificarHuellaWorker = useCallback(
+    async (empleado: string): Promise<number | null> => {
+      const resuelto = resolverYMostrar("LectorHuella");
+      if (!resuelto) return null;
+
+      try {
+        const { data } = await ejecutarPeticionWorker<number>(
+          resuelto,
+          {
+            method: "POST",
+            url: `/api/biometria/verificar/${encodeURIComponent(empleado)}`,
+          },
+          30_000
+        );
+        return data;
+      } catch (e) {
+        mostrarError(e as AxiosError);
+        return null;
+      }
+    },
+    [resolverYMostrar]
+  );
+
+  const identificarHuellaWorker = useCallback(async (): Promise<string | null> => {
+    const resuelto = resolverYMostrar("LectorHuella");
+    if (!resuelto) return null;
+
+    try {
+      const { data } = await ejecutarPeticionWorker<IBiometriaIdentificarResponse>(
+        resuelto,
+        {
+          method: "POST",
+          url: "/api/biometria/identificar",
+        },
+        30_000
+      );
+      return data?.claveEmpleado ?? null;
+    } catch (e) {
+      mostrarError(e as AxiosError);
+      return null;
+    }
+  }, [resolverYMostrar]);
+
+  const recargarCacheHuellasWorker = useCallback(async (): Promise<boolean> => {
+    const resuelto = resolverYMostrar("LectorHuella");
+    if (!resuelto) return false;
+
+    try {
+      await ejecutarPeticionWorker(resuelto, {
+        method: "POST",
+        url: "/api/biometria/recargar-cache",
+      });
+      return true;
+    } catch (e) {
+      mostrarError(e as AxiosError);
+      return false;
+    }
+  }, [resolverYMostrar]);
+
   return {
     imprimirTicketWorker,
     imprimirDocumentoWorker,
     verificarEstadoWorker,
     cobrarTerminalWorker,
+    enrolarHuellaWorker,
+    verificarHuellaWorker,
+    identificarHuellaWorker,
+    recargarCacheHuellasWorker,
   };
 };
 

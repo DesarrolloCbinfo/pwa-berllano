@@ -2,9 +2,11 @@ import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import {
   Alert,
   Box,
+  Button,
   Checkbox,
   Chip,
   CircularProgress,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -26,6 +28,8 @@ interface Props {
   cargando: boolean;
   onGuardar?: (datosEditados: RecepcionAdministracionRow[]) => void;
   onFinalizar?: () => void;
+  onAgregarAlCatalogo?: (row: RecepcionAdministracionRow) => void;
+  onCambiarClave?: (row: RecepcionAdministracionRow) => void;
   deshabilitarBotones?: boolean;
 }
 
@@ -39,15 +43,6 @@ const BORDE_CELDA = {
   borderBottom: "1px solid",
   borderColor: "divider",
 } as const;
-
-function formatearFecha(valor: string | null) {
-  if (!valor) return "-";
-  const [fecha] = valor.split("T");
-  if (!fecha) return valor;
-  const [anio, mes, dia] = fecha.split("-");
-  if (!anio || !mes || !dia) return valor;
-  return `${dia}/${mes}/${anio}`;
-}
 
 function formatoNumero(valor: number | null | undefined) {
   if (valor == null) return "-";
@@ -66,10 +61,10 @@ function formatoMoneda(valor: number | null | undefined) {
 }
 
 function colorEstatus(estatus: string) {
-  const valor = estatus.trim().toLowerCase();
+  const valor = String(estatus ?? "").trim().toLowerCase();
   if (valor === "edicion") return "warning";
-  if (valor === "aplicadas") return "success";
-  if (valor === "finalizadas") return "default";
+  if (valor === "aplicada" || valor === "aplicadas") return "success";
+  if (valor === "finalizada" || valor === "finalizadas") return "default";
   return "info";
 }
 
@@ -170,7 +165,13 @@ function CeldaNumero({
 
 const AdministracionTable = forwardRef<AdministracionTableHandle, Props>(
   function AdministracionTable(
-    { rows, cargando, deshabilitarBotones = false },
+    {
+      rows,
+      cargando,
+      onAgregarAlCatalogo,
+      onCambiarClave,
+      deshabilitarBotones = false,
+    },
     ref
   ) {
     const [filas, setFilas] = useState<RecepcionAdministracionRow[]>(rows);
@@ -234,7 +235,7 @@ const AdministracionTable = forwardRef<AdministracionTableHandle, Props>(
         >
           <Table
             size="small"
-            sx={{ minWidth: 1900, borderCollapse: "separate", borderSpacing: 0 }}
+            sx={{ minWidth: 2150, borderCollapse: "separate", borderSpacing: 0 }}
           >
             <TableHead>
               <TableRow>
@@ -259,13 +260,18 @@ const AdministracionTable = forwardRef<AdministracionTableHandle, Props>(
                 <HeaderCelda texto="Nuevo precio" titulo="Nuevo precio de venta" align="right" />
                 <HeaderCelda texto="Estatus" titulo="Estatus del renglón" align="center" />
                 <HeaderCelda texto="Observaciones" titulo="Observaciones" />
+                <HeaderCelda
+                  texto="Catálogo"
+                  titulo="Estado del producto en el catálogo"
+                  align="center"
+                />
               </TableRow>
             </TableHead>
 
             <TableBody>
               {cargando && rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={17} align="center" sx={{ ...BORDE_CELDA, py: 4 }}>
+                  <TableCell colSpan={18} align="center" sx={{ ...BORDE_CELDA, py: 4 }}>
                     <CircularProgress size={24} />
                   </TableCell>
                 </TableRow>
@@ -273,7 +279,7 @@ const AdministracionTable = forwardRef<AdministracionTableHandle, Props>(
 
               {!cargando && rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={17} align="center" sx={{ ...BORDE_CELDA, py: 4 }}>
+                  <TableCell colSpan={18} align="center" sx={{ ...BORDE_CELDA, py: 4 }}>
                     <Typography variant="body2" color="text.secondary">
                       No hay recepciones para los filtros seleccionados.
                     </Typography>
@@ -308,7 +314,12 @@ const AdministracionTable = forwardRef<AdministracionTableHandle, Props>(
                         minWidth: 240,
                       }}
                     >
-                      {row.descripcion || "-"}
+                      {row.descripcion
+                        ? row.descripcion.replace(
+                            /\s*\(Producto no encontrado en catálogo\)\s*$/i,
+                            ""
+                          )
+                        : "-"}
                     </TableCell>
 
                     <TableCell align="right" sx={CELDA_NUMERICA}>{row.cantidad}</TableCell>
@@ -433,6 +444,47 @@ const AdministracionTable = forwardRef<AdministracionTableHandle, Props>(
                         disabled={inputsDeshabilitados}
                         sx={{ "& .MuiInputBase-root": { px: 1, py: 0.25 } }}
                       />
+                    </TableCell>
+
+                    <TableCell align="center" sx={{ ...BORDE_CELDA, minWidth: 220 }}>
+                      {Number(row.en_catalogo) === 1 ? (
+                        <Chip
+                          label="En catálogo"
+                          size="small"
+                          color="success"
+                          variant="outlined"
+                        />
+                      ) : (
+                        <Stack spacing={1} alignItems="center">
+                          <Chip
+                            label="No en catálogo"
+                            size="small"
+                            color="error"
+                            variant="outlined"
+                          />
+                          <Stack direction="row" spacing={0.75}>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              onClick={() => onAgregarAlCatalogo?.(row)}
+                              disabled={inputsDeshabilitados}
+                              sx={{ textTransform: "none" }}
+                            >
+                              Agregar
+                            </Button>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              color="warning"
+                              onClick={() => onCambiarClave?.(row)}
+                              disabled={inputsDeshabilitados}
+                              sx={{ textTransform: "none" }}
+                            >
+                              Cambiar clave
+                            </Button>
+                          </Stack>
+                        </Stack>
+                      )}
                     </TableCell>
                   </TableRow>
                 );

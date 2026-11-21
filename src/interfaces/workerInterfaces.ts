@@ -1,5 +1,9 @@
 export type TipoRecursoWorker = 'Tickets' | 'Documentos' | 'TerminalBanorte' | 'LectorHuella';
 
+export interface IBiometriaIdentificarResponse {
+  claveEmpleado: string;
+}
+
 export interface IRecursoWorker {
   idRecurso: number;
   idEmpresa: number;
