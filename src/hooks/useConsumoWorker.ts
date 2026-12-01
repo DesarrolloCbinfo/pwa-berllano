@@ -15,6 +15,52 @@ const WORKER_KEY = import.meta.env.VITE_WORKER_KEY ?? "CAMBIAR_EN_INSTALACION";
 const TIMEOUT_MS_DEFAULT = 30_000;
 // El pinpad puede tardar ~60s esperando la tarjeta antes de responder.
 const TIMEOUT_MS_TERMINAL = 90_000;
+// Pre-chequeo: si el worker no contesta en este tiempo, el dispositivo no
+// esta en la red de la caja (p. ej. movil en datos o en otro Wi-Fi).
+const TIMEOUT_MS_PRECHEQUEO = 3_000;
+// El worker hace ping TCP a la pinpad antes de responder.
+const TIMEOUT_MS_PRECHEQUEO_TERMINAL = 8_000;
+
+export interface IDisponibilidadWorker {
+  ok: boolean;
+  motivo: string;
+}
+
+const ETIQUETA_RECURSO: Record<TipoRecursoWorker, string> = {
+  Tickets: "impresora de tickets",
+  Documentos: "impresora de documentos",
+  TerminalBanorte: "terminal Banorte",
+  LectorHuella: "lector de huella",
+};
+
+const avisarNoDisponible = async (motivo: string): Promise<void> => {
+  const r = await Swal.fire({
+    icon: "warning",
+    title: "Terminal o impresora no detectada",
+    text: `${motivo} No se registró ninguna venta ni se hizo ningún cargo.`,
+    showCancelButton: true,
+    confirmButtonText: "Elegir otra caja",
+    cancelButtonText: "Cerrar",
+  });
+  if (r.isConfirmed) useWorkerStore.getState().abrirModal();
+};
+
+// Body de POST /api/terminal/cobro (snake_case, contrato del worker).
+export interface CobroTerminalRequest {
+  monto: number;
+  referencia: string;
+  no_venta: number;
+  usuario_pos: string;
+  corte: number;
+  corte_parcial: number;
+  sucursal: number;
+  caja?: number;              // si no viene, usa la del recurso resuelto
+  monto_retiro?: number;
+  efectivo?: number;
+  pago_combinado?: string;
+  imprimir_voucher?: boolean;
+}
+
 const TIMEOUT_MS_BIOMETRIA = 180_000;
 
 // Body de POST /api/terminal/cobro (snake_case, contrato del worker).
@@ -383,6 +429,118 @@ export const useConsumoWorker = () => {
     }
   }, [resolverYMostrar]);
 
+  // Pre-chequeo rapido (segundos) antes de registrar una venta o cobrar:
+  // worker alcanzable, pinpad en linea e impresora instalada. Sin esto, un
+  // movil en otra red se quedaba hasta 90 s esperando al cobro y la venta ya
+  // habia quedado registrada en el servidor.
+  const verificarDisponibilidadWorker = useCallback(
+    async (
+      tipos: TipoRecursoWorker[],
+      opciones: { sucursal?: number; mostrarAviso?: boolean } = {}
+    ): Promise<IDisponibilidadWorker> => {
+      const mostrarAviso = opciones.mostrarAviso ?? true;
+      const sucursal = opciones.sucursal ?? useWorkerStore.getState().idSucursalActiva ?? 0;
+      const fallar = async (motivo: string): Promise<IDisponibilidadWorker> => {
+        if (mostrarAviso) await avisarNoDisponible(motivo);
+        return { ok: false, motivo };
+      };
+
+      // 1) El equipo seleccionado tiene configurados los recursos pedidos
+      const resueltos = new Map<TipoRecursoWorker, IRecursoResuelto>();
+      for (const tipo of tipos) {
+        const r = resolverRecurso(tipo);
+        if (!r) {
+          return fallar(`El equipo seleccionado no tiene ${ETIQUETA_RECURSO[tipo]} configurada. Elige otra caja.`);
+        }
+        resueltos.set(tipo, r);
+      }
+      const ref = resueltos.values().next().value as IRecursoResuelto;
+
+      // 2) Worker alcanzable (IP LAN y, si no, mDNS) con timeout corto
+      let base: string | null = null;
+      for (const url of [ref.urlPrimaria, ref.urlFallbackMdns]) {
+        if (!url) continue;
+        try {
+          await axios.get(`${url}/api/sistema/identidad`, { timeout: TIMEOUT_MS_PRECHEQUEO });
+          base = url;
+          break;
+        } catch {
+          // probar el siguiente
+        }
+      }
+      if (!base) {
+        return fallar(
+          `No se detectó el equipo "${ref.equipo}" (${ref.urlPrimaria.replace("http://", "")}). ` +
+          "Conéctate a la red Wi-Fi de la sucursal o verifica que la PC de caja esté encendida."
+        );
+      }
+
+      // 3) Pinpad en linea (ping TCP que hace el propio worker)
+      const terminal = resueltos.get("TerminalBanorte");
+      if (terminal) {
+        try {
+          const { data } = await axios.get<{ caja: number; online: boolean }[]>(
+            `${base}/api/terminal/terminales`,
+            {
+              params: { sucursal, verificarPing: true },
+              headers: headersWorker(),
+              timeout: TIMEOUT_MS_PRECHEQUEO_TERMINAL,
+            }
+          );
+          const fila = Array.isArray(data) ? data.find((t) => t.caja === terminal.caja) : undefined;
+          if (!fila) {
+            return fallar(`No hay terminal Banorte configurada para la caja ${terminal.caja} en el equipo "${terminal.equipo}".`);
+          }
+          if (!fila.online) {
+            return fallar(
+              `No se detectó la terminal (pinpad) de la caja ${terminal.caja}. ` +
+              "Verifica que esté encendida y conectada a la red."
+            );
+          }
+        } catch (e) {
+          const status = (e as AxiosError).response?.status;
+          return fallar(
+            status === 401
+              ? "La llave del worker no coincide (VITE_WORKER_KEY). No se puede usar la terminal."
+              : "No se pudo verificar la terminal con el equipo de caja. Intenta de nuevo."
+          );
+        }
+      }
+
+      // 4) Impresora de tickets instalada en la PC del worker
+      const tickets = resueltos.get("Tickets");
+      if (tickets) {
+        let instalada = true;
+        try {
+          const { data } = await axios.get<
+            { caja: number; impresoras: { recurso: string; instaladaLocal: boolean }[] }[]
+          >(`${base}/api/sistema/cajas`, { params: { sucursal }, timeout: TIMEOUT_MS_PRECHEQUEO_TERMINAL });
+          const caja = Array.isArray(data) ? data.find((c) => c.caja === tickets.caja) : undefined;
+          const imp = caja?.impresoras?.find((i) => i.recurso === "Tickets");
+          if (imp) instalada = imp.instaladaLocal;
+        } catch {
+          // Si el diagnostico falla no se bloquea: el worker ya respondio.
+        }
+        if (!instalada) {
+          const motivo = `No se detectó la impresora de tickets "${tickets.nombreDispositivo ?? ""}" en el equipo "${tickets.equipo}".`;
+          if (!mostrarAviso) return { ok: false, motivo };
+          const r = await Swal.fire({
+            icon: "warning",
+            title: "Impresora no detectada",
+            text: `${motivo} El ticket y el voucher no se imprimirán. ¿Deseas continuar?`,
+            showCancelButton: true,
+            confirmButtonText: "Continuar sin imprimir",
+            cancelButtonText: "Cancelar",
+          });
+          if (!r.isConfirmed) return { ok: false, motivo };
+        }
+      }
+
+      return { ok: true, motivo: "" };
+    },
+    [resolverRecurso]
+  );
+
   return {
     imprimirTicketWorker,
     imprimirDocumentoWorker,
@@ -392,6 +550,7 @@ export const useConsumoWorker = () => {
     verificarHuellaWorker,
     identificarHuellaWorker,
     recargarCacheHuellasWorker,
+    verificarDisponibilidadWorker,
   };
 };
 

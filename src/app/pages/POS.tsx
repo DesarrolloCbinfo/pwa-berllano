@@ -353,7 +353,7 @@ React.useEffect(() => {
 const session = useSession();
 const sucursal = session?.sucursal || 1;
 
-const { imprimirTicketWorker, cobrarTerminalWorker } = useConsumoWorker();
+const { imprimirTicketWorker, cobrarTerminalWorker, verificarDisponibilidadWorker } = useConsumoWorker();
 const equipoActivoWorker = useWorkerStore((s) => s.equipoActivo);
 const resolverRecursoWorker = useWorkerStore((s) => s.resolverRecurso);
 const abrirModalWorker = useWorkerStore((s) => s.abrirModal);
@@ -1664,6 +1664,11 @@ const verificaDatosVenta = () => {
     registroBanorteEnCursoRef.current = true;
     setRegistrandoVentaBanorte(true);
     try {
+      // Antes de amarrar el folio: si la terminal/impresora no se alcanza
+      // (otra red, PC apagada, pinpad desconectada) se avisa y NO se registra.
+      const disp = await verificarDisponibilidadWorker(['TerminalBanorte', 'Tickets'], { sucursal });
+      if (!disp.ok) return;
+
       const { corte, corteParcial } = await obtenerCorteCaja();
 
       // Registra la venta como efectivo y amarra el folio (inserta_venta_banorte)
@@ -1732,6 +1737,11 @@ const verificaDatosVenta = () => {
     registroBanorteEnCursoRef.current = true;
     setRegistrandoVentaBanorte(true);
     try {
+      // Antes de amarrar el folio: si la terminal/impresora no se alcanza
+      // (otra red, PC apagada, pinpad desconectada) se avisa y NO se registra.
+      const disp = await verificarDisponibilidadWorker(['TerminalBanorte', 'Tickets'], { sucursal });
+      if (!disp.ok) return;
+
       const { corte, corteParcial } = await obtenerCorteCaja();
 
       const reg = await consumoApi.post('/api/PuntoDeVenta/sp_bw_pos_registra_venta_banorte_multiple', {
@@ -1790,6 +1800,25 @@ const verificaDatosVenta = () => {
   // + voucher en la impresora Tickets de la caja.
   const handlePagarBanorte = async (monto: number, tarjeta: string, efectivoRestante: number): Promise<ICobroTerminalResumen | null> => {
     if (!cobroBanorte) return null;
+    // Re-chequeo rapido antes de cada cargo: si el dispositivo perdio la red
+    // de la caja se responde como "no aprobada" (no se envio nada a la
+    // terminal, no hay cargo) y el modal permite reintentar o cancelar.
+    const disp = await verificarDisponibilidadWorker(['TerminalBanorte'], {
+      sucursal: cobroBanorte.sucursal,
+      mostrarAviso: false,
+    });
+    if (!disp.ok) {
+      return {
+        aprobada: false,
+        estado: 'SIN_CONEXION',
+        codigoRespuesta: '',
+        mensajeRespuesta: `${disp.motivo} No se realizó ningún cargo.`,
+        ventaInsertada: false,
+        mensajeInsercion: '',
+        ticketImpreso: false,
+        mensajeTicket: '',
+      };
+    }
     return await cobrarTerminalWorker({
       monto,
       referencia: `${tarjeta}-V${cobroBanorte.noVenta}`,
