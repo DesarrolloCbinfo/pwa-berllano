@@ -3,7 +3,6 @@ import {
   Alert,
   Box,
   Button,
-  Checkbox,
   CircularProgress,
   IconButton,
   MenuItem,
@@ -15,7 +14,6 @@ import {
   Typography,
 } from '@mui/material';
 import ArrowBack from '@mui/icons-material/ArrowBack';
-import ArrowForward from '@mui/icons-material/ArrowForward';
 import AccountBalance from '@mui/icons-material/AccountBalance';
 import Search from '@mui/icons-material/Search';
 import { MaterialReactTable, type MRT_ColumnDef } from 'material-react-table';
@@ -64,12 +62,6 @@ const moneda = (valor: unknown) =>
 
 const columnasMovimientos: MRT_ColumnDef<MovimientoRow>[] = [
   {
-    accessorFn: (row) => String(leerValor(row, ['consecutivo', 'seg', 'seguridad', 'secuencia']) ?? ''),
-    id: 'seg',
-    header: 'SEG.',
-    size: 55,
-  },
-  {
     accessorFn: (row) => {
       const fecha = leerValor(row, ['fecha']);
       return fecha ? String(fecha).slice(0, 10) : '';
@@ -82,7 +74,7 @@ const columnasMovimientos: MRT_ColumnDef<MovimientoRow>[] = [
     accessorFn: (row) => String(leerValor(row, ['folio']) ?? ''),
     id: 'folio',
     header: 'FOLIO',
-    size: 80,
+    size: 179,
   },
   {
     accessorFn: (row) =>
@@ -125,6 +117,100 @@ const columnasMovimientos: MRT_ColumnDef<MovimientoRow>[] = [
   },
 ];
 
+const columnasDepositos: MRT_ColumnDef<MovimientoRow>[] = [
+  {
+    accessorFn: (row) => {
+      const fecha = leerValor(row, ['fecha']);
+      return fecha ? String(fecha).slice(0, 10) : '';
+    },
+    id: 'fecha',
+    header: 'FECHA',
+    size: 95,
+  },
+  {
+    accessorFn: (row) => String(leerValor(row, ['folio']) ?? ''),
+    id: 'folio',
+    header: 'FOLIO',
+    size: 179,
+  },
+  {
+    accessorFn: (row) =>
+      String(leerValor(row, ['origen', 'origen_destino', 'origenDestino', 'destino']) ?? ''),
+    id: 'origen',
+    header: 'ORIGEN',
+    size: 380,
+  },
+  {
+    accessorFn: (row) => String(leerValor(row, ['desc_estatus', 'st', 'estatus', 'estado']) ?? ''),
+    id: 'st',
+    header: 'ST.',
+    size: 55,
+  },
+  {
+    accessorFn: (row) => numero(leerValor(row, ['importe_uno', 'impte1', 'importe'])),
+    id: 'importe',
+    header: 'IMPORTE',
+    size: 110,
+    Cell: ({ cell }) => `$${moneda(cell.getValue())}`,
+    muiTableBodyCellProps: { align: 'right' },
+  },
+  {
+    accessorFn: (row) => numero(leerValor(row, ['balance', 'saldo'])),
+    id: 'balance',
+    header: 'BALANCE',
+    size: 130,
+    Cell: ({ cell }) => `$${moneda(cell.getValue())}`,
+    muiTableBodyCellProps: { align: 'right' },
+  },
+];
+
+const columnasRetiros: MRT_ColumnDef<MovimientoRow>[] = [
+  {
+    accessorFn: (row) => {
+      const fecha = leerValor(row, ['fecha']);
+      return fecha ? String(fecha).slice(0, 10) : '';
+    },
+    id: 'fecha',
+    header: 'FECHA',
+    size: 95,
+  },
+  {
+    accessorFn: (row) => String(leerValor(row, ['folio']) ?? ''),
+    id: 'folio',
+    header: 'FOLIO',
+    size: 179,
+  },
+  {
+    accessorFn: (row) =>
+      String(leerValor(row, ['origen', 'origen_destino', 'origenDestino', 'destino']) ?? ''),
+    id: 'origen',
+    header: 'ORIGEN',
+    size: 380,
+  },
+  {
+    accessorFn: (row) => String(leerValor(row, ['desc_estatus', 'st', 'estatus', 'estado']) ?? ''),
+    id: 'st',
+    header: 'ST.',
+    size: 55,
+  },
+  {
+    accessorFn: (row) => Math.abs(numero(leerValor(row, ['importe_uno', 'impte1', 'importe']))),
+    id: 'importe',
+    header: 'IMPORTE',
+    size: 110,
+    Cell: ({ cell }) => `$${moneda(cell.getValue())}`,
+    muiTableBodyCellProps: { align: 'right' },
+  },
+  {
+    accessorFn: (row) => numero(leerValor(row, ['balance', 'saldo'])),
+    id: 'balance',
+    header: 'BALANCE',
+    size: 130,
+    Cell: ({ cell }) => `$${moneda(cell.getValue())}`,
+    muiTableBodyCellProps: { align: 'right' },
+  },
+];
+
 export default function TesoreriaPage() {
   const navigate = useNavigate();
   const { consumoApi } = useConsumoApi();
@@ -153,7 +239,6 @@ export default function TesoreriaPage() {
       try {
         const { data } = await apiRef.current.get(
           '/api/CatTesoreria/sp_bw_cat_cuentas_bancarias_sel',
-          { params: { cia: session?.cia ?? session?.idCia ?? 1 } },
         );
         const lista = Array.isArray(data) ? data : [];
         setCuentas(
@@ -228,23 +313,35 @@ export default function TesoreriaPage() {
     setConsultando(true);
     setSeleccionado(null);
     try {
-      const sucursalSeleccionada =
-        sucursales.find((opcion) => opcion.value === sucursal)?.label ?? '';
       const { data } = await apiRef.current.get(
-        '/api/CatTesoreria/sp_bw_busqueda_detalle_tesoreria_sel',
+        '/api/CatTesoreria/sp_visor_tesoreria',
         {
           params: {
             fechaInicio: fechaInicial,
             fechaFin: fechaFinal,
             cuentaBancaria: cuenta,
-            estatus: estatus || '*',
-            sucursal: sucursalSeleccionada || 'TODAS',
-            incluirSaldoInicial: 1,
+            estatus: estatus || '%',
           },
           timeout: 120000,
         },
       );
-      setFilas(Array.isArray(data) ? data : []);
+      const lista = Array.isArray(data) ? data : [];
+      const sucursalSeleccionada =
+        sucursales.find((opcion) => opcion.value === sucursal)?.label ?? '';
+      const filasFiltradas = sucursalSeleccionada
+        ? lista.filter(
+            (item: any) =>
+              String(item.Destino ?? item.destino ?? '').toUpperCase() ===
+              sucursalSeleccionada.toUpperCase(),
+          )
+        : lista;
+      setFilas(filasFiltradas);
+      setSeleccionado(
+        filasFiltradas.find(
+          (item: any) =>
+            String(item.Folio ?? item.folio ?? '').toUpperCase() !== 'SALDO_INICIAL',
+        ) ?? filasFiltradas[0] ?? null,
+      );
       setConsultado(true);
     } catch (error: any) {
       console.error('Error al consultar movimientos de tesorería:', error);
@@ -260,12 +357,50 @@ export default function TesoreriaPage() {
     }
   };
 
-  const totales = useMemo(
-    () => ({
-      retiros: filas.reduce((acc, fila) => acc + numero(leerValor(fila, ['retiros', 'retiro'])), 0),
-      depositos: filas.reduce((acc, fila) => acc + numero(leerValor(fila, ['depositos', 'deposito'])), 0),
-    }),
+  const folioFila = (fila: MovimientoRow) =>
+    String(leerValor(fila, ['folio']) ?? '').toUpperCase();
+
+  const totales = useMemo(() => {
+    const movimientos = filas.filter(
+      (fila) => folioFila(fila) !== 'SALDO_INICIAL' && folioFila(fila) !== 'TOTALES',
+    );
+    return {
+      retiros: movimientos.reduce((acc, fila) => acc + numero(leerValor(fila, ['retiros', 'retiro'])), 0),
+      depositos: movimientos.reduce((acc, fila) => acc + numero(leerValor(fila, ['depositos', 'deposito'])), 0),
+    };
+  }, [filas]);
+
+  const filasDepositos = useMemo(
+    () =>
+      filas.filter(
+        (fila) =>
+          numero(leerValor(fila, ['importe_uno', 'impte1', 'importe'])) > 0 &&
+          folioFila(fila) !== 'SALDO_INICIAL' &&
+          folioFila(fila) !== 'TOTALES',
+      ),
     [filas],
+  );
+
+  const totalDepositosTab = useMemo(
+    () => filasDepositos.reduce((acc, fila) => acc + numero(leerValor(fila, ['importe_uno', 'impte1', 'importe'])), 0),
+    [filasDepositos],
+  );
+
+  const filasRetiros = useMemo(
+    () =>
+      filas.filter(
+        (fila) =>
+          numero(leerValor(fila, ['importe_uno', 'impte1', 'importe'])) < 0 &&
+          String(leerValor(fila, ['desc_estatus', 'st', 'estatus']) ?? '').toUpperCase() === 'C' &&
+          folioFila(fila) !== 'SALDO_INICIAL' &&
+          folioFila(fila) !== 'TOTALES',
+      ),
+    [filas],
+  );
+
+  const totalRetiros = useMemo(
+    () => filasRetiros.reduce((acc, fila) => acc + Math.abs(numero(leerValor(fila, ['importe_uno', 'impte1', 'importe']))), 0),
+    [filasRetiros],
   );
 
   const descripcion = String(leerValor(seleccionado ?? {}, ['descripcion']) ?? '');
@@ -370,7 +505,7 @@ export default function TesoreriaPage() {
           <Button
             variant="contained"
             onClick={() => void buscar()}
-            disabled={consultando}
+            disabled={consultando || !cuenta || !fechaInicial || !fechaFinal}
             startIcon={consultando ? <CircularProgress size={16} color="inherit" /> : <Search />}
             sx={{ bgcolor: '#000', '&:hover': { bgcolor: '#333' } }}
           >
@@ -409,31 +544,7 @@ export default function TesoreriaPage() {
             {!consultando && filas.length > 0 && (
               <>
                 <MaterialReactTable
-                  columns={[
-                    {
-                      id: 'seleccion',
-                      header: '',
-                      size: 40,
-                      enableColumnActions: false,
-                      Cell: ({ row }) => (
-                        <IconButton
-                          size="small"
-                          onClick={() => setSeleccionado(row.original)}
-                          color={seleccionado === row.original ? 'primary' : 'default'}
-                        >
-                          <ArrowForward fontSize="small" />
-                        </IconButton>
-                      ),
-                    },
-                    {
-                      id: 'check',
-                      header: '',
-                      size: 40,
-                      enableColumnActions: false,
-                      Cell: () => <Checkbox size="small" />,
-                    },
-                    ...columnasMovimientos,
-                  ]}
+                  columns={columnasMovimientos}
                   data={filas}
                   enableColumnActions={false}
                   enableDensityToggle={false}
@@ -448,18 +559,30 @@ export default function TesoreriaPage() {
                   })}
                 />
 
-                <Stack
-                  direction="row"
-                  spacing={4}
-                  justifyContent="flex-end"
-                  sx={{ mt: 1.5, pr: 2 }}
+                <Box
+                  sx={{
+                    mt: 1.5,
+                    display: 'grid',
+                    gridTemplateColumns: '95px 179px 320px 55px 100px 100px 120px',
+                  }}
                 >
-                  <Typography variant="body2">{moneda(totales.retiros)}</Typography>
-                  <Typography variant="body2">{moneda(totales.depositos)}</Typography>
-                  <Typography variant="body2">
-                    Diferencia: <b>{moneda(totales.retiros - totales.depositos)}</b>
+                  <Typography variant="body2" sx={{ gridColumn: 5, textAlign: 'right' }}>
+                    <b>{moneda(totales.retiros)}</b>
                   </Typography>
-                </Stack>
+                  <Typography variant="body2" sx={{ gridColumn: 6, textAlign: 'right' }}>
+                    <b>{moneda(totales.depositos)}</b>
+                  </Typography>
+                </Box>
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: '95px 179px 320px 55px 100px 100px 120px',
+                  }}
+                >
+                  <Typography variant="body2" sx={{ gridColumn: 7, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    Diferencia: <b>{moneda(Math.abs(totales.retiros - totales.depositos))}</b>
+                  </Typography>
+                </Box>
 
                 <Stack spacing={1} sx={{ mt: 2 }}>
                   <Typography variant="body2">
@@ -515,7 +638,77 @@ export default function TesoreriaPage() {
           </>
         )}
 
-        {tab !== 0 && (
+        {(tab === 1 || tab === 2) && (
+          <>
+            {consultando && (
+              <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ py: 4 }}>
+                <CircularProgress size={22} />
+                <Typography>Consultando movimientos...</Typography>
+              </Stack>
+            )}
+
+            {!consultando && (tab === 1 ? filasDepositos : filasRetiros).length > 0 && (
+              <>
+                <MaterialReactTable
+                  columns={tab === 1 ? columnasDepositos : columnasRetiros}
+                  data={tab === 1 ? filasDepositos : filasRetiros}
+                  enableColumnActions={false}
+                  enableDensityToggle={false}
+                  enableFullScreenToggle={false}
+                  layoutMode="grid-noGrow"
+                  initialState={{ density: 'compact', pagination: { pageSize: 25, pageIndex: 0 } }}
+                  muiTableProps={{ sx: { fontSize: '0.8rem' } }}
+                  muiTableBodyRowProps={({ row }) => ({
+                    onClick: () => setSeleccionado(row.original),
+                    selected: seleccionado === row.original,
+                    sx: { cursor: 'pointer' },
+                  })}
+                />
+
+                <Box
+                  sx={{
+                    mt: 1.5,
+                    display: 'grid',
+                    gridTemplateColumns: '95px 179px 380px 55px 110px 130px',
+                  }}
+                >
+                  <Typography variant="body2" sx={{ gridColumn: 5, textAlign: 'right' }}>
+                    <b>${moneda(tab === 1 ? totalDepositosTab : totalRetiros)}</b>
+                  </Typography>
+                  <Box sx={{ gridColumn: 6, textAlign: 'right' }}>
+                    <Button variant="outlined" size="small" disabled>
+                      Nuevo
+                    </Button>
+                  </Box>
+                </Box>
+
+                <Stack spacing={1} sx={{ mt: 2 }}>
+                  <Typography variant="body2">
+                    Descripción: <b>{descripcion || '—'}</b>
+                  </Typography>
+                  <Typography variant="body2">
+                    Memo: <b>{memo || '—'}</b>
+                  </Typography>
+                </Stack>
+              </>
+            )}
+
+            {!consultando && (tab === 1 ? filasDepositos : filasRetiros).length === 0 && (
+              <Paper variant="outlined" sx={{ py: 6, textAlign: 'center' }}>
+                <AccountBalance color="disabled" sx={{ fontSize: 40, mb: 1 }} />
+                <Typography variant="h6">
+                  {consultado
+                    ? tab === 1
+                      ? 'Sin depósitos en el periodo'
+                      : 'Sin retiros en el periodo'
+                    : 'Selecciona los filtros y presiona Buscar'}
+                </Typography>
+              </Paper>
+            )}
+          </>
+        )}
+
+        {tab !== 0 && tab !== 1 && tab !== 2 && (
           <Alert severity="info">
             Esta pestaña quedará habilitada cuando me pases su SP correspondiente.
           </Alert>
