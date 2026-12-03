@@ -20,10 +20,12 @@ import {
   Cancel,
   CheckCircle,
   ExitToApp,
+  FileDownload,
   Replay,
 } from '@mui/icons-material';
 import { DataGrid, type GridColDef, type GridRenderCellParams } from '@mui/x-data-grid';
 import Swal from 'sweetalert2';
+import * as XLSX from 'xlsx';
 import useConsumoApi from '../../../hooks/useConsumoApi';
 import { useAuth } from '../../../context/AuthContext';
 import { routes } from '../../../utils/Routes';
@@ -991,6 +993,39 @@ export default function PedidosProveedoresPage() {
                 sx={{ textTransform: 'none', bgcolor: '#000000', color: '#ffffff', '&:hover': { bgcolor: '#b1b1b1' } }}
               >
                 Cancelar Pedido
+              </Button>
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<FileDownload />}
+                disabled={cargandoGrid || rows.length === 0}
+                onClick={() => {
+                  const hoja = XLSX.utils.aoa_to_sheet([
+                    columnas.map((columna) => columna.headerName ?? columna.field),
+                    ...rows.map((fila) => columnas.map((columna) => {
+                      const valor = fila[columna.field];
+                      return valor == null ? '' : typeof valor === 'number' || typeof valor === 'boolean'
+                        ? valor : String(valor);
+                    })),
+                  ]);
+                  const libro = XLSX.utils.book_new();
+                  XLSX.utils.book_append_sheet(libro, hoja, 'Pedido');
+                  XLSX.writeFile(libro, `Pedido_proveedores_${folio}.xlsx`);
+                }}
+                sx={{
+                  minWidth: 106,
+                  height: 40,
+                  borderRadius: 0,
+                  borderColor: '#dddddd',
+                  bgcolor: '#ffffff',
+                  color: '#999999',
+                  fontFamily: 'inherit',
+                  fontSize: '0.75rem',
+                  '& .MuiButton-startIcon': { color: '#333333' },
+                  '&:hover': { borderColor: '#bbbbbb', bgcolor: '#f7f7f7' },
+                }}
+              >
+                EXCEL
               </Button>
               <Button
                 variant="contained"

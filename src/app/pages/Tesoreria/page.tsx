@@ -222,7 +222,7 @@ export default function TesoreriaPage() {
   const [cuenta, setCuenta] = useState('');
   const [sucursal, setSucursal] = useState('');
   const [estatus, setEstatus] = useState('');
-  const [fechaInicial, setFechaInicial] = useState('2022-11-17');
+  const [fechaInicial, setFechaInicial] = useState(fechaHoy());
   const [fechaFinal, setFechaFinal] = useState(fechaHoy());
 
   const [cuentas, setCuentas] = useState<Opcion[]>([]);
@@ -241,14 +241,16 @@ export default function TesoreriaPage() {
           '/api/CatTesoreria/sp_bw_cat_cuentas_bancarias_sel',
         );
         const lista = Array.isArray(data) ? data : [];
-        setCuentas(
-          lista
-            .map((item: any) => ({
-              value: String(item.Cuenta ?? item.cuenta ?? ''),
-              label: String(item.Descripcion ?? item.descripcion ?? ''),
-            }))
-            .filter((item) => item.value !== ''),
-        );
+        const opcionesCuenta = lista
+          .map((item: any) => ({
+            value: String(item.Cuenta ?? item.cuenta ?? ''),
+            label: String(item.Descripcion ?? item.descripcion ?? ''),
+          }))
+          .filter((item) => item.value !== '');
+        setCuentas(opcionesCuenta);
+        if (!cuenta && opcionesCuenta.some((item) => item.value === '01')) {
+          setCuenta('01');
+        }
       } catch (error) {
         console.error('Error al cargar cuentas:', error);
       }
@@ -438,7 +440,6 @@ export default function TesoreriaPage() {
             sx={{ width: { xs: '100%', md: 220 } }}
             onChange={(event) => setCuenta(event.target.value)}
           >
-            <MenuItem value="">TODAS</MenuItem>
             {cuentas.map((opcion) => (
               <MenuItem key={opcion.value} value={opcion.value}>
                 {opcion.label}
@@ -510,9 +511,6 @@ export default function TesoreriaPage() {
             sx={{ bgcolor: '#000', '&:hover': { bgcolor: '#333' } }}
           >
             {consultando ? 'Buscando...' : 'Buscar'}
-          </Button>
-          <Button variant="outlined" disabled sx={{ ml: 'auto' }}>
-            Tesorería Corporativa
           </Button>
         </Stack>
       </Paper>
