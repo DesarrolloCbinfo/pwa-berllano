@@ -1361,6 +1361,15 @@ export default function ReportesPage() {
       setQueryMessage('Selecciona una sucursal para consultar el reporte.');
       return;
     }
+    if (
+      selectedReport.metodoApi === 'sp_reporte_ventas_cfds' &&
+      (!Number.isInteger(Number(filters.sucursal)) || Number(filters.sucursal) <= 0)
+    ) {
+      setReportRows([]);
+      setQueryError(true);
+      setQueryMessage('Selecciona una sucursal específica para consultar ventas CFD. No se permite TODAS.');
+      return;
+    }
     if (selectedReport.metodoApi === 'sp_reporte_inventario_ERP' && (session?.sucursal ?? 0) <= 0) {
       setQueryError(true);
       setQueryMessage('No se encontró la sucursal de la sesión.');
@@ -1443,8 +1452,8 @@ export default function ReportesPage() {
           : {}),
       ...(selectedReport.metodoApi === 'sp_reporteIngresosFacturas'
         ? {
-            f1: `${filters.fechaInicial}T00:00:00`,
-            f2: `${filters.fechaFinal}T00:00:00`,
+            f1: filters.fechaInicial,
+            f2: filters.fechaFinal,
             suc: Number(filters.sucursal),
           }
         : {}),

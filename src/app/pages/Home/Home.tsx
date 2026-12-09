@@ -171,7 +171,7 @@ const Home: React.FC = () => {
     { id: 'reporteRaz', title: 'Reporte Raz', path: routes.reporteRaz },
     { id: 'reporteConteosMarca', title: 'Reporte de Conteos por Marca', path: routes.reporteConteosMarca },
     { id: 'reporteVisitasClientesPuestos', title: 'Reporte de Visitas por Puesto', path: routes.reporteVisitasClientesPuestos },
-    { id: 'reporteClientesResumen', title: 'Reporte de Clientes', path: routes.reporteClientesResumen },
+   // { id: 'reporteClientesResumen', title: 'Reporte de Clientes', path: routes.reporteClientesResumen },
   ];
 
   const RRHHItems = [
