@@ -144,6 +144,8 @@ export default function AdministracionErogaciones() {
     String(session?.claveEmpleado || session?.nombre || "");
   const [folio, setFolio] = useState("");
   const [concepto, setConcepto] = useState("");
+  const [conceptos, setConceptos] = useState<{ id: string; descripcion: string }[]>([]);
+  const [errorConceptos, setErrorConceptos] = useState("");
   const [fechaAlta, setFechaAlta] = useState(fechaActual());
   const [fechaVencimiento, setFechaVencimiento] = useState(fechaActual());
   const [cuentaRetiro, setCuentaRetiro] = useState("");
@@ -197,6 +199,7 @@ export default function AdministracionErogaciones() {
     valida: true,
     autoriza: true,
     pago: true,
+    elimina: true,
   });
   const [filas, setFilas] = useState<ErogacionRow[]>(() => [filaVacia()]);
   const [corte, setCorte] = useState<number | null>(null);
@@ -233,6 +236,31 @@ export default function AdministracionErogaciones() {
   };
 
   useEffect(() => {
+    let activo = true;
+    consumoApi.get("/api/AdministracionErogaciones/cat_concepto_erogaciones")
+      .then(({ data }) => {
+        if (!activo) return;
+        setConceptos((Array.isArray(data) ? data : []).map((item) => ({
+          id: String(item.id ?? item.Id ?? ""),
+          descripcion: String(item.descripcion ?? item.Descripcion ?? ""),
+        })).filter((item) => item.descripcion.trim() !== ""));
+      })
+      .catch(() => {
+        if (activo) setErrorConceptos("No se pudo cargar el catálogo de conceptos.");
+      });
+    return () => { activo = false; };
+  }, []);
+
+  const opcionesConcepto = [
+    ...(concepto && !conceptos.some((item) => item.descripcion === concepto)
+      ? [<MenuItem key="concepto-actual" value={concepto}>{concepto}</MenuItem>]
+      : []),
+    ...conceptos.map((item) => (
+      <MenuItem key={item.id} value={item.descripcion}>{item.descripcion}</MenuItem>
+    )),
+  ];
+
+  useEffect(() => {
     void cargarSiguienteFolio();
   }, [session?.sucursal]);
 
@@ -267,6 +295,7 @@ export default function AdministracionErogaciones() {
     if (
       guardandoEncabezadoRef.current ||
       !texto ||
+      (!encabezadoGuardadoRef.current && !conceptos.some((item) => item.descripcion === concepto)) ||
       !session?.sucursal ||
       !fechaAlta ||
       !usuarioSesion.trim() ||
@@ -324,7 +353,7 @@ export default function AdministracionErogaciones() {
     }, 800);
 
     return () => clearTimeout(timer);
-  }, [concepto, fechaAlta, fechaVencimiento, session?.sucursal, corte, corteParcial, folio, permisos.registro]);
+  }, [concepto, conceptos, fechaAlta, fechaVencimiento, session?.sucursal, corte, corteParcial, folio, permisos.registro]);
 
   useEffect(() => {
     const cargarCuentasRetiro = async () => {
@@ -453,14 +482,15 @@ export default function AdministracionErogaciones() {
         }
       };
 
-      const [registro, valida, autoriza, pago] = await Promise.all([
+      const [registro, valida, autoriza, pago, elimina] = await Promise.all([
         consultar("F_EROGACIONES_REGISTRO"),
         consultar("F_EROGACIONES_VALIDA"),
         consultar("F_EROGACIONES_AUTORIZA"),
         consultar("F_EROGACIONES_PAGOS"),
+        consultar("F_EROGACIONES_ELIMINA"),
       ]);
 
-      setPermisos({ registro, valida, autoriza, pago });
+      setPermisos({ registro, valida, autoriza, pago, elimina });
     };
 
     void cargarPermisos();
@@ -1217,6 +1247,14 @@ export default function AdministracionErogaciones() {
       return;
     }
 
+    if (erogacionPagada) {
+      aviso(
+        "Erogación pagada",
+        "Una erogación pagada no puede cambiar de estado. Primero regresa el pago.",
+      );
+      return;
+    }
+
     if (estadoErogacion !== "VALIDADO" && estadoErogacion !== "AUTORIZADO") {
       aviso(
         "Erogación no validada",
@@ -1266,6 +1304,80 @@ export default function AdministracionErogaciones() {
         error?.response?.data?.mensaje ||
           error?.response?.data?.detalle ||
           "No fue posible autorizar la erogación.",
+        "error",
+      );
+    } finally {
+      terminarProceso();
+    }
+  };
+
+  const handleEliminar = async () => {
+    if (!permisos.elimina) {
+      aviso(
+        "Sin permiso de eliminación",
+        "No cuentas con permiso para eliminar erogaciones.",
+      );
+      return;
+    }
+
+    const sucursalSesion = Number(session?.sucursal || 0);
+    const usuario = usuarioSesion.trim();
+    const folioNumerico = Number(folio || 0);
+
+    if (sucursalSesion <= 0 || folioNumerico <= 0 || !usuario) {
+      aviso("Datos incompletos", "No se pudo identificar la erogación.");
+      return;
+    }
+
+    if (!encabezadoGuardadoRef.current) {
+      aviso(
+        "Erogación sin registrar",
+        "Esta erogación aún no se guarda; usa Nueva erogación para descartarla.",
+      );
+      return;
+    }
+
+    const confirmacion = await Swal.fire({
+      title: "Eliminar erogación",
+      text: `¿Deseas eliminar la erogación ${folioNumerico}? Esta acción no se puede deshacer.`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Sí, eliminar",
+      cancelButtonText: "No",
+      confirmButtonColor: "#b91c1c",
+    });
+
+    if (!confirmacion.isConfirmed) return;
+
+    if (!iniciarProceso()) return;
+
+    try {
+      const response = await consumoApi.post(
+        "/api/AdministracionErogaciones/sp_bw_eliminar_erogacion_del",
+        {
+          sucursal: sucursalSesion,
+          folio: folioNumerico,
+          usuario,
+          cia: 1,
+          OSUserName: "",
+          OSMachineName: "",
+          IPAddress: "",
+        },
+      );
+
+      await Swal.fire(
+        "Erogación eliminada",
+        response.data?.mensaje || "La erogación fue eliminada correctamente.",
+        "success",
+      );
+
+      nuevaRecepcion();
+    } catch (error: any) {
+      Swal.fire(
+        "No se pudo eliminar",
+        error?.response?.data?.mensaje ||
+          error?.response?.data?.detalle ||
+          "No fue posible eliminar la erogación.",
         "error",
       );
     } finally {
@@ -1575,11 +1687,16 @@ export default function AdministracionErogaciones() {
             <Grid size={{ xs: 12, sm: 5, md: 4 }}>
               <TextField
                 label="Concepto"
+                select
                 value={concepto}
                 onChange={(event) => setConcepto(event.target.value)}
                 size="small"
                 fullWidth
-              />
+                error={Boolean(errorConceptos)}
+                helperText={errorConceptos}
+              >
+                {opcionesConcepto}
+              </TextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 4, md: 2 }}>
               <TextField
@@ -1651,10 +1768,13 @@ export default function AdministracionErogaciones() {
                 <Button  onClick={handleValidar} disabled={procesando || !(estadoErogacion === "REGISTRADO" || estadoErogacion === "VALIDADO")} size="small" variant="contained" sx={{ bgcolor: "#000000", color: "#ffffff", textTransform: "none", boxShadow: "none", "&.Mui-disabled": { bgcolor: "#9e9e9e", color: "#fff" } }}>Validar</Button>
               )}
               {permisos.autoriza && (
-                <Button onClick={handleAutorizar} disabled={procesando || !(estadoErogacion === "VALIDADO" || estadoErogacion === "AUTORIZADO")} size="small" variant="contained" sx={{ bgcolor: "#000000", color: "#ffffff", textTransform: "none", boxShadow: "none", "&.Mui-disabled": { bgcolor: "#9e9e9e", color: "#fff" } }}>Autorizar</Button>
+                <Button onClick={handleAutorizar} disabled={procesando || erogacionPagada || !(estadoErogacion === "VALIDADO" || estadoErogacion === "AUTORIZADO")} size="small" variant="contained" sx={{ bgcolor: "#000000", color: "#ffffff", textTransform: "none", boxShadow: "none", "&.Mui-disabled": { bgcolor: "#9e9e9e", color: "#fff" } }}>Autorizar</Button>
               )}
               {permisos.pago && (
                 <Button onClick={() => void abrirPagos()} disabled={procesando || estadoErogacion !== "AUTORIZADO" || erogacionPagada} size="small" variant="contained" sx={{ bgcolor: "#000000", color: "#ffffff", textTransform: "none", boxShadow: "none", "&.Mui-disabled": { bgcolor: "#9e9e9e", color: "#fff" } }}>Pagos</Button>
+              )}
+              {permisos.elimina && (
+                <Button onClick={() => void handleEliminar()} disabled={procesando || Number(folio || 0) <= 0 || estadoErogacion === "AUTORIZADO" || erogacionPagada} size="small" variant="contained" sx={{ bgcolor: "#b91c1c", color: "#ffffff", textTransform: "none", boxShadow: "none", "&.Mui-disabled": { bgcolor: "#9e9e9e", color: "#fff" } }}>Eliminar</Button>
               )}
               <Button  onClick={() => window.history.back()} disabled={procesando} size="small" variant="contained" sx={{ bgcolor: "#000000", color: "#ffffff", textTransform: "none", boxShadow: "none" }}>Salir</Button>
             </Stack>
@@ -1686,7 +1806,9 @@ export default function AdministracionErogaciones() {
               <TextField label="Folio" value={folio} size="small" fullWidth InputProps={{ readOnly: true }} />
             </Grid>
             <Grid size={{ xs: 12, sm: 5, md: 4 }}>
-              <TextField label="Concepto" value={concepto} onChange={(event) => setConcepto(event.target.value)} size="small" fullWidth disabled={erogacionRegistrada || !puedeCapturar} />
+              <TextField label="Concepto" select value={concepto} onChange={(event) => setConcepto(event.target.value)} size="small" fullWidth disabled={erogacionRegistrada || !puedeCapturar} error={Boolean(errorConceptos)} helperText={errorConceptos}>
+                {opcionesConcepto}
+              </TextField>
             </Grid>
             <Grid size={{ xs: 12, sm: 4, md: 2 }}>
               <TextField label="Fecha Alta" type="date" value={fechaAlta} onChange={(event) => setFechaAlta(event.target.value)} size="small" fullWidth disabled={erogacionRegistrada || !puedeCapturar} InputLabelProps={{ shrink: true }} />

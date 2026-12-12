@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import Swal from 'sweetalert2';
 import {
   Box, Typography, Button, IconButton, TextField, Grid,
   Snackbar, Alert, Paper, Dialog, Divider, DialogContent, DialogActions
@@ -98,6 +99,20 @@ export default function CatCategorias() {
   const [openSubsubcategoriaFormModal, setOpenSubsubcategoriaFormModal] = useState(false);
   const [claveSeleccionada, setClaveSeleccionada] = useState<number | null>(null);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+
+  // Muestra el snackbar y, si es un error/validacion, tambien un SweetAlert
+  // para que el aviso no pase desapercibido (eliminar, editar, validaciones).
+  const mostrarMensaje = (msg: { text: string; type: 'success' | 'error' } | null) => {
+    setMessage(msg);
+    if (msg?.type === 'error') {
+      Swal.fire({
+        title: 'Atención',
+        text: msg.text,
+        icon: 'warning',
+        confirmButtonColor: '#333333'
+      });
+    }
+  };
   
   // --- ESTADOS DEL FORMULARIO ---
   const [categoriaForm, setCategoriaForm] = useState<CategoriaForm>(initialCategoriaState);
@@ -128,7 +143,7 @@ export default function CatCategorias() {
       const res = await consumoApi.consumoApi.get('/api/CatCategorias/sp_bw_cat_categorias_sel');
       setRows(res.data || []);
     } catch (error) {
-      setMessage({ text: "Error al cargar categorías", type: 'error' });
+      mostrarMensaje({ text: "Error al cargar categorías", type: 'error' });
     } finally {
       setLoading(false);
     }
@@ -141,7 +156,7 @@ export default function CatCategorias() {
       });
       setSubcategorias(res.data || []);
     } catch (error) {
-      setMessage({ text: "Error al cargar subcategorías", type: 'error' });
+      mostrarMensaje({ text: "Error al cargar subcategorías", type: 'error' });
     }
   };
 
@@ -152,7 +167,7 @@ export default function CatCategorias() {
       });
       setSubsubcategorias(res.data || []);
     } catch (error) {
-      setMessage({ text: "Error al cargar sub-subcategorías", type: 'error' });
+      mostrarMensaje({ text: "Error al cargar sub-subcategorías", type: 'error' });
     }
   };
 
@@ -229,7 +244,7 @@ export default function CatCategorias() {
 
   const handleUpdateSubcategoria = async () => {
     if (!subcategoriaForm.descripcion.trim()) {
-      setMessage({ text: "La descripción de la subcategoría es obligatoria", type: 'error' });
+      mostrarMensaje({ text: "La descripción de la subcategoría es obligatoria", type: 'error' });
       return;
     }
 
@@ -246,7 +261,7 @@ export default function CatCategorias() {
       if (res.status === 200) {
         const response = res.data;
         if (response && response.length > 0 && response[0].codigo === 0) {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response[0].mensaje1 || "Subcategoría actualizada exitosamente", 
             type: 'success' 
           });
@@ -259,14 +274,14 @@ export default function CatCategorias() {
           }
           setOpenSubcategoriaFormModal(false); // ✅ Cerrar modal después de actualizar
         } else {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response?.[0]?.mensaje1 || "Error al actualizar subcategoría", 
             type: 'error' 
           });
         }
       }
     } catch (error: any) {
-      setMessage({ 
+      mostrarMensaje({ 
         text: error.response?.data?.mensaje || "Error al actualizar subcategoría", 
         type: 'error' 
       });
@@ -277,7 +292,7 @@ export default function CatCategorias() {
 
   const handleSaveSubcategoria = async () => {
     if (!subcategoriaForm.descripcion.trim() || !subcategoriaForm.id_subgasto) {
-      setMessage({ text: "El ID y la descripción de la subcategoría son obligatorios", type: 'error' });
+      mostrarMensaje({ text: "El ID y la descripción de la subcategoría son obligatorios", type: 'error' });
       return;
     }
 
@@ -294,7 +309,7 @@ export default function CatCategorias() {
       if (res.status === 200) {
         const response = res.data;
         if (response && response.length > 0 && response[0].codigo === 0) {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response[0].mensaje1 || "Subcategoría registrada exitosamente", 
             type: 'success' 
           });
@@ -307,14 +322,14 @@ export default function CatCategorias() {
           }
           setOpenSubcategoriaFormModal(false); // ✅ Cerrar modal después de guardar
         } else {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response?.[0]?.mensaje1 || "Error al registrar subcategoría", 
             type: 'error' 
           });
         }
       }
     } catch (error: any) {
-      setMessage({ 
+      mostrarMensaje({ 
         text: error.response?.data?.mensaje || "Error al guardar subcategoría", 
         type: 'error' 
       });
@@ -324,9 +339,17 @@ export default function CatCategorias() {
   };
 
   const handleDeleteSubcategoria = async (subcategoria: SubcategoriaRow) => {
-    if (!window.confirm(`¿Seguro que desea eliminar la subcategoría "${subcategoria.descripcion}"?`)) {
-      return;
-    }
+    const confirmacion = await Swal.fire({
+      title: '¿Eliminar Subcategoría?',
+      text: `¿Seguro que desea eliminar la subcategoría "${subcategoria.descripcion}"? Esta acción no se puede deshacer.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d32f2f',
+      cancelButtonColor: '#333333',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirmacion.isConfirmed) return;
 
     try {
       const res = await consumoApi.consumoApi.delete('/api/CatCategorias/sp_bw_cat_subcategorias_del', {
@@ -339,7 +362,7 @@ export default function CatCategorias() {
       if (res.status === 200) {
         const response = res.data;
         if (response && response.length > 0 && response[0].codigo === 0) {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response[0].mensaje1 || "Subcategoría eliminada exitosamente", 
             type: 'success' 
           });
@@ -347,14 +370,14 @@ export default function CatCategorias() {
             fetchSubcategorias(categoriaSeleccionada.id_gasto);
           }
         } else {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response?.[0]?.mensaje1 || "Error al eliminar subcategoría", 
             type: 'error' 
           });
         }
       }
     } catch (error: any) {
-      setMessage({ 
+      mostrarMensaje({ 
         text: error.response?.data?.mensaje || "Error al eliminar subcategoría", 
         type: 'error' 
       });
@@ -410,7 +433,7 @@ export default function CatCategorias() {
 
   const handleUpdateSubsubcategoria = async () => {
     if (!subsubcategoriaForm.descripcion.trim()) {
-      setMessage({ text: "La descripción de la sub-subcategoría es obligatoria", type: 'error' });
+      mostrarMensaje({ text: "La descripción de la sub-subcategoría es obligatoria", type: 'error' });
       return;
     }
 
@@ -430,7 +453,7 @@ export default function CatCategorias() {
       if (res.status === 200) {
         const response = res.data;
         if (response && response.length > 0 && response[0].codigo === 0) {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response[0].mensaje1 || "Sub-subcategoría actualizada exitosamente", 
             type: 'success' 
           });
@@ -445,14 +468,14 @@ export default function CatCategorias() {
           }
           setOpenSubsubcategoriaFormModal(false); // ✅ Cerrar modal después de actualizar
         } else {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response?.[0]?.mensaje1 || "Error al actualizar sub-subcategoría", 
             type: 'error' 
           });
         }
       }
     } catch (error: any) {
-      setMessage({ 
+      mostrarMensaje({ 
         text: error.response?.data?.mensaje || "Error al actualizar sub-subcategoría", 
         type: 'error' 
       });
@@ -463,7 +486,7 @@ export default function CatCategorias() {
 
   const handleSaveSubsubcategoria = async () => {
     if (!subsubcategoriaForm.descripcion.trim() || !subsubcategoriaForm.id_subsubgasto) {
-      setMessage({ text: "El ID y la descripción de la sub-subcategoría son obligatorios", type: 'error' });
+      mostrarMensaje({ text: "El ID y la descripción de la sub-subcategoría son obligatorios", type: 'error' });
       return;
     }
 
@@ -483,7 +506,7 @@ export default function CatCategorias() {
       if (res.status === 200) {
         const response = res.data;
         if (response && response.length > 0 && response[0].codigo === 0) {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response[0].mensaje1 || "Sub-subcategoría registrada exitosamente", 
             type: 'success' 
           });
@@ -498,14 +521,14 @@ export default function CatCategorias() {
           }
           setOpenSubsubcategoriaFormModal(false); // ✅ Cerrar modal después de guardar
         } else {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response?.[0]?.mensaje1 || "Error al registrar sub-subcategoría", 
             type: 'error' 
           });
         }
       }
     } catch (error: any) {
-      setMessage({ 
+      mostrarMensaje({ 
         text: error.response?.data?.mensaje || "Error al guardar sub-subcategoría", 
         type: 'error' 
       });
@@ -515,9 +538,17 @@ export default function CatCategorias() {
   };
 
   const handleDeleteSubsubcategoria = async (subsubcategoria: SubsubcategoriaRow) => {
-    if (!window.confirm(`¿Seguro que desea eliminar la sub-subcategoría "${subsubcategoria.descripcion}"?`)) {
-      return;
-    }
+    const confirmacion = await Swal.fire({
+      title: '¿Eliminar Sub-subcategoría?',
+      text: `¿Seguro que desea eliminar la sub-subcategoría "${subsubcategoria.descripcion}"? Esta acción no se puede deshacer.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d32f2f',
+      cancelButtonColor: '#333333',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirmacion.isConfirmed) return;
 
     try {
       const res = await consumoApi.consumoApi.delete('/api/CatCategorias/sp_bw_cat_subsubcategorias_del', {
@@ -531,7 +562,7 @@ export default function CatCategorias() {
       if (res.status === 200) {
         const response = res.data;
         if (response && response.length > 0 && response[0].codigo === 0) {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response[0].mensaje1 || "Sub-subcategoría eliminada exitosamente", 
             type: 'success' 
           });
@@ -539,14 +570,14 @@ export default function CatCategorias() {
             fetchSubsubcategorias(subcategoriaSeleccionada.id_gasto, subcategoriaSeleccionada.id_subgasto);
           }
         } else {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response?.[0]?.mensaje1 || "Error al eliminar sub-subcategoría", 
             type: 'error' 
           });
         }
       }
     } catch (error: any) {
-      setMessage({ 
+      mostrarMensaje({ 
         text: error.response?.data?.mensaje || "Error al eliminar sub-subcategoría", 
         type: 'error' 
       });
@@ -556,12 +587,12 @@ export default function CatCategorias() {
   const handleSave = async () => {
     // Validaciones básicas
     if (!categoriaForm.descripcion.trim()) {
-      setMessage({ text: "La descripción es obligatoria", type: 'error' });
+      mostrarMensaje({ text: "La descripción es obligatoria", type: 'error' });
       return;
     }
 
     if (!claveSeleccionada && (!categoriaForm.id_gasto || categoriaForm.id_gasto <= 0)) {
-      setMessage({ text: "El ID Gasto es obligatorio para nuevas categorías", type: 'error' });
+      mostrarMensaje({ text: "El ID Gasto es obligatorio para nuevas categorías", type: 'error' });
       return;
     }
 
@@ -579,14 +610,14 @@ export default function CatCategorias() {
         if (res.status === 200) {
           const response = res.data;
           if (response && response.length > 0 && response[0].codigo === 0) {
-            setMessage({ 
+            mostrarMensaje({ 
               text: response[0].mensaje1 || "Categoría actualizada exitosamente", 
               type: 'success' 
             });
             handleCloseModal();
             fetchCategorias();
           } else {
-            setMessage({ 
+            mostrarMensaje({ 
               text: response?.[0]?.mensaje1 || "Error al actualizar categoría", 
               type: 'error' 
             });
@@ -604,14 +635,14 @@ export default function CatCategorias() {
         if (res.status === 200) {
           const response = res.data;
           if (response && response.length > 0 && response[0].codigo === 0) {
-            setMessage({ 
+            mostrarMensaje({ 
               text: response[0].mensaje1 || "Categoría registrada exitosamente", 
               type: 'success' 
             });
             handleCloseModal();
             fetchCategorias();
           } else {
-            setMessage({ 
+            mostrarMensaje({ 
               text: response?.[0]?.mensaje1 || "Error al registrar categoría", 
               type: 'error' 
             });
@@ -619,7 +650,7 @@ export default function CatCategorias() {
         }
       }
     } catch (error: any) {
-      setMessage({ 
+      mostrarMensaje({ 
         text: error.response?.data?.mensaje || "Error al guardar categoría", 
         type: 'error' 
       });
@@ -629,9 +660,17 @@ export default function CatCategorias() {
   };
 
   const handleDelete = async (categoria: CategoriaRow) => {
-    if (!window.confirm(`¿Seguro que desea eliminar la categoría "${categoria.descripcion}"?`)) {
-      return;
-    }
+    const confirmacion = await Swal.fire({
+      title: '¿Eliminar Categoría?',
+      text: `¿Seguro que desea eliminar la categoría "${categoria.descripcion}"? Esta acción no se puede deshacer.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d32f2f',
+      cancelButtonColor: '#333333',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    });
+    if (!confirmacion.isConfirmed) return;
 
     try {
       const res = await consumoApi.consumoApi.delete('/api/CatCategorias/sp_bw_cat_categorias_del', {
@@ -641,20 +680,20 @@ export default function CatCategorias() {
       if (res.status === 200) {
         const response = res.data;
         if (response && response.length > 0 && response[0].codigo === 0) {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response[0].mensaje1 || "Categoría eliminada exitosamente", 
             type: 'success' 
           });
           fetchCategorias();
         } else {
-          setMessage({ 
+          mostrarMensaje({ 
             text: response?.[0]?.mensaje1 || "Error al eliminar categoría", 
             type: 'error' 
           });
         }
       }
     } catch (error: any) {
-      setMessage({ 
+      mostrarMensaje({ 
         text: error.response?.data?.mensaje || "Error al eliminar categoría", 
         type: 'error' 
       });

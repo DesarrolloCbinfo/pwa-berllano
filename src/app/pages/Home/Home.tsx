@@ -24,6 +24,7 @@ const Home: React.FC = () => {
   const [showCatalogs, setShowCatalogs] = useState(false);
   const [showRRHH, setShowRRHH] = useState(false);
   const [showComercial, setShowComercial] = useState(false);
+  const [showInventario, setShowInventario] = useState(false);
   const [showAdministracionFinanzas, setShowAdministracionFinanzas] = useState(false);
   const [showReportes, setShowReportes] = useState(false);
 
@@ -74,7 +75,7 @@ const Home: React.FC = () => {
       description: 'Control de inventarios', 
       icon: Warehouse, 
       color: '#ff9800', 
-      path: routes.inventario 
+      action: () => setShowInventario(!showInventario) 
     },
     { 
       id: 'comercial', 
@@ -230,9 +231,22 @@ const Home: React.FC = () => {
     { id: 'retiros', title: 'Retiros', path: routes.retiros },
     { id: 'corteParcial', title: 'Corte Parcial', path: routes.corte_parcial },
     { id: 'corteDia', title: 'Corte Día', path: routes.corte_dia },
-    
-    
+    { id: 'reimpresionVentas', title: 'Reimpresión de Ventas', path: routes.reimpresionVentas },
+    { id: 'validacionProductosServicios', title: 'Validación de Productos y Servicios', path: routes.Validacion_Productos_Servicios },
+
+
   ];
+
+  const inventarioItems = [
+    { id: 'traspasoMercancia', title: 'Traspaso de Mercancía', path: routes.traspasoMercancia },
+    { id: 'recepcionTraspasos', title: 'Recepción de Traspasos', path: routes.recepcionTraspasos },
+    { id: 'ajustesInventario', title: 'Ajustes al Inventario', path: routes.ajustesInventario },
+    { id: 'nivelacionInventario', title: 'Nivelación Inventario', path: routes.NivelacionInventarioPage },
+    { id: 'pedidosProveedores', title: 'Pedidos a Proveedores', path: routes.pedidosProveedores },
+    { id: 'recepcionMercanciaProveedor', title: 'Recepción de Mercancía de Pedidos', path: routes.recepcionMercanciaProveedor },
+    { id: 'recepcionMercanciaAdministracion', title: 'Administración de Recepción', path: routes.recepcionMercanciaAdministracion },
+  ];
+
   const rrhhItems = [
     
     
@@ -275,7 +289,7 @@ const Home: React.FC = () => {
                     <h3>{action.title}</h3>
                     <p>{action.description}</p>
                   </div>
-                  {(action.id === 'catalogs' || action.id === 'rrhh' || action.id === 'comercial' || action.id === 'administracionFinanzas' || action.id === 'reportes') && (
+                  {(action.id === 'catalogs' || action.id === 'rrhh' || action.id === 'comercial' || action.id === 'inventario' || action.id === 'administracionFinanzas' || action.id === 'reportes') && (
                     <span className={styles.expandIcon}>
                       {action.id === 'catalogs' 
                         ? (showCatalogs ? <KeyboardArrowDown /> : <KeyboardArrowRight />)
@@ -283,9 +297,11 @@ const Home: React.FC = () => {
                           ? (showRRHH ? <KeyboardArrowDown /> : <KeyboardArrowRight />)
                           : action.id === 'comercial'
                             ? (showComercial ? <KeyboardArrowDown /> : <KeyboardArrowRight />)
-                            : action.id === 'administracionFinanzas'
-                              ? (showAdministracionFinanzas ? <KeyboardArrowDown /> : <KeyboardArrowRight />)
-                              : (showReportes ? <KeyboardArrowDown /> : <KeyboardArrowRight />)
+                            : action.id === 'inventario'
+                              ? (showInventario ? <KeyboardArrowDown /> : <KeyboardArrowRight />)
+                              : action.id === 'administracionFinanzas'
+                                ? (showAdministracionFinanzas ? <KeyboardArrowDown /> : <KeyboardArrowRight />)
+                                : (showReportes ? <KeyboardArrowDown /> : <KeyboardArrowRight />)
                       }
                     </span>
                   )}
@@ -474,6 +490,29 @@ const Home: React.FC = () => {
                     >
                       <Assessment className={styles.catalogIcon} />
                       <span>{reporte.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showInventario && (
+            <div className={styles.catalogsSection}>
+              <div className={styles.catalogSubsection} style={{ gridColumn: '1 / -1' }}>
+                <h3 className={styles.subsectionTitle}>
+                  <Warehouse className={styles.sectionIcon} />
+                  Inventario
+                </h3>
+                <div className={styles.catalogsGrid}>
+                  {inventarioItems.map((catalog) => (
+                    <button
+                      key={catalog.id}
+                      className={styles.catalogCard}
+                      onClick={() => navigate(catalog.path)}
+                    >
+                      <Folder className={styles.catalogIcon} />
+                      <span>{catalog.title}</span>
                     </button>
                   ))}
                 </div>

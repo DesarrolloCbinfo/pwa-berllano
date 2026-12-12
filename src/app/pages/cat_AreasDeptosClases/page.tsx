@@ -283,6 +283,17 @@ export default function CatAreasDeptosClases() {
         });
         setMessage({ text: "Área eliminada correctamente", type: 'success' })
         fetchAreas()
+      } else {
+        const claveArea = String(area.area).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const mensajeSp = (res.data?.[0]?.mensaje || 'No se pudo eliminar el área')
+          .replace(new RegExp(`el registro ${claveArea}\\s*`, 'i'), `el registro "${area.descripcion}" `);
+        Swal.fire({
+          title: 'No se puede eliminar',
+          text: mensajeSp,
+          icon: 'warning',
+          confirmButtonColor: '#333333'
+        });
+        setMessage({ text: mensajeSp, type: 'error' })
       }
     } catch (error: any) {
       Swal.fire({
@@ -476,6 +487,16 @@ export default function CatAreasDeptosClases() {
         });
         setMessage({ text: "Departamento eliminado correctamente", type: 'success' })
         fetchDeptos(selectedArea) // Usar el área seleccionada
+      } else {
+        const mensajeSp = (res.data?.[0]?.mensaje1 || 'No se pudo eliminar el departamento')
+          .replace(/el departamento/i, `el departamento "${depto.descripcion}"`);
+        Swal.fire({
+          title: 'No se puede eliminar',
+          text: mensajeSp,
+          icon: 'warning',
+          confirmButtonColor: '#333333'
+        });
+        setMessage({ text: mensajeSp, type: 'error' })
       }
     } catch (error: any) {
       Swal.fire({
@@ -627,6 +648,16 @@ export default function CatAreasDeptosClases() {
         });
         setMessage({ text: "Clase eliminada correctamente", type: 'success' })
         fetchClases(selectedArea, selectedDepto) // Usar el área y departamento seleccionados
+      } else {
+        const mensajeSp = (res.data?.[0]?.mensaje1 || 'No se pudo eliminar la clase')
+          .replace(/la clase/i, `la clase "${clase.descripcion}"`);
+        Swal.fire({
+          title: 'No se puede eliminar',
+          text: mensajeSp,
+          icon: 'warning',
+          confirmButtonColor: '#333333'
+        });
+        setMessage({ text: mensajeSp, type: 'error' })
       }
     } catch (error: any) {
       Swal.fire({
@@ -802,7 +833,8 @@ return (
             <DataGrid
               rows={deptos}
               columns={[
-                { field: 'area', headerName: 'Área', width: 60 },
+                { field: 'area', headerName: 'Área', width: 120,
+                  renderCell: (params) => areas.find(a => String(a.area).trim() === String(params.row.area).trim())?.descripcion || params.row.area },
                 { field: 'depto', headerName: 'ID', width: 60 },
                 
                 { field: 'descripcion', headerName: 'Descripción', width: 220 },
@@ -897,8 +929,10 @@ return (
             <DataGrid
               rows={clases}
               columns={[
-                { field: 'area', headerName: 'Área', width: 60 },
-                { field: 'depto', headerName: 'Depto', width: 60 },
+                { field: 'area', headerName: 'Área', width: 110,
+                  renderCell: (params) => areas.find(a => String(a.area).trim() === String(params.row.area).trim())?.descripcion || params.row.area },
+                { field: 'depto', headerName: 'Depto', width: 140,
+                  renderCell: (params) => deptos.find(d => String(d.depto).trim() === String(params.row.depto).trim() && String(d.area).trim() === String(params.row.area).trim())?.descripcion || params.row.depto },
                 { field: 'clase', headerName: 'Clase', width: 60 },
                 { field: 'descripcion', headerName: 'Descripción', width: 340 },
                 {

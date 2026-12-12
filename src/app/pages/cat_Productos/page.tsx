@@ -2616,9 +2616,37 @@ export default function CatProductos() {
       cancelButtonText: 'Cancelar'
     });
 
-    if (confirmacion.isConfirmed) {
-      // Aquí en un futuro pondrás tu endpoint DELETE. Por ahora dejamos el aviso visual de éxito:
-      setMessage({ text: 'Producto eliminado correctamente (Modo Desarrollo)', type: 'success' });
+    if (!confirmacion.isConfirmed) return;
+
+    try {
+      const res = await consumoApi.delete('/api/CatProductos/sp_bw_cat_productos_del', {
+        params: { clave_prod: id }
+      });
+
+      const fila = Array.isArray(res.data) ? res.data[0] : res.data;
+      if (fila?.codigo === 0) {
+        Swal.fire({
+          title: '¡Éxito!',
+          text: fila.mensaje1 || 'Producto eliminado correctamente',
+          icon: 'success',
+          confirmButtonColor: '#333333'
+        });
+        setRows(prev => prev.filter(r => r.clave !== id));
+      } else {
+        Swal.fire({
+          title: 'No se puede eliminar',
+          text: fila?.mensaje1 || 'No se pudo eliminar el producto',
+          icon: 'warning',
+          confirmButtonColor: '#333333'
+        });
+      }
+    } catch (error: any) {
+      Swal.fire({
+        title: 'Error',
+        text: error?.response?.data?.mensaje || 'Error al eliminar el producto',
+        icon: 'error',
+        confirmButtonColor: '#333333'
+      });
     }
   };
 
@@ -2951,7 +2979,7 @@ export default function CatProductos() {
       renderCell: (params: GridRenderCellParams) => (
         <Box sx={{ display: 'flex', gap: 1 }}>
           <IconButton size="small" color="primary" onClick={() => handleOpenEdit(params.row)}><EditIcon fontSize="small" /></IconButton>
-          <IconButton size="small" color="error" onClick={() => handleDelete(params.row.id)}><DeleteIcon fontSize="small" /></IconButton>
+          <IconButton size="small" color="error" onClick={() => handleDelete(params.row.clave)}><DeleteIcon fontSize="small" /></IconButton>
         </Box>
       ),
     },

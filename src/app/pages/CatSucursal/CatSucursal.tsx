@@ -103,17 +103,25 @@ export default function CatSucursal() {
           try {
             const response = await consumoApi.delete(CatSucursalApis.delete(id, session?.id));
 
-            Swal.fire({
-              title: "Exitoso",
-              text: `${response.data.mensaje1}`,
-              icon: "success",
-            });
-
-            refetch();
-          } catch (error) {
+            const fila = Array.isArray(response.data) ? response.data[0] : response.data;
+            if (fila?.codigo === 0) {
+              Swal.fire({
+                title: "Exitoso",
+                text: `${fila.mensaje1}`,
+                icon: "success",
+              });
+              refetch();
+            } else {
+              Swal.fire({
+                title: "No se puede eliminar",
+                text: fila?.mensaje1 || "No se pudo eliminar la sucursal",
+                icon: "warning",
+              });
+            }
+          } catch (error: any) {
             Swal.fire({
               title: "Error",
-              text: `${error}`,
+              text: error?.response?.data?.mensaje || "Error al eliminar la sucursal",
               icon: "error",
             });
 

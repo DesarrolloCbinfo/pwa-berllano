@@ -3,13 +3,15 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Box, Typography, Button, TextField, Grid, 
-  Snackbar, Alert, Paper, MenuItem, IconButton 
+  Snackbar, Alert, Paper, MenuItem, IconButton,
+  Dialog, DialogTitle, DialogContent, DialogActions
 } from '@mui/material'; 
 import { 
-  DataGrid, GridColDef, GridToolbar, 
+  DataGrid, GridColDef, GridToolbar,
   GridPaginationModel, GridPagination, GridRenderCellParams
 } from '@mui/x-data-grid';
 import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
 import AddIcon from '@mui/icons-material/Add';
 import Swal from 'sweetalert2';
 
@@ -49,6 +51,8 @@ export default function Usuarios() {
 
   const isSavingRef = useRef(false);
 
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [editForm, setEditForm] = useState<any>(null);
   const [rows, setRows] = useState<any[]>([]);
   const [perfiles, setPerfiles] = useState<any[]>([]);
   
@@ -168,38 +172,6 @@ const handleAgregarNuevo = async () => {
         }
     };
 
-  const processRowUpdate = async (newRow: any, oldRow: any) => {
-      if (
-          newRow.clave_perfiles === oldRow.clave_perfiles &&
-          newRow.password === oldRow.password &&
-          newRow.nombre === oldRow.nombre &&
-          newRow.celular === oldRow.celular &&
-          newRow.telefono === oldRow.telefono &&
-          newRow.email === oldRow.email
-      ) return oldRow;
-
-      try {
-          const payload = {
-              usuario: newRow.usuario,
-              clave_perfiles: Number(newRow.clave_perfiles),
-              password: newRow.password?.toUpperCase() || '',
-              nombre: newRow.nombre?.toUpperCase() || '',
-              celular: newRow.celular,
-              telefono: newRow.telefono,
-              email: newRow.email
-          };
-
-          const res = await consumoApi.put('/api/Usuarios/sp_bw_cat_usuarios_upd', payload);
-          if (res.status === 200) {
-              setMessage({ text: "💾 Cambios guardados automáticamente.", type: 'info' });
-              return { ...newRow, nombre: payload.nombre, password: payload.password }; 
-          } else throw new Error("Error en actualización");
-      } catch (error) {
-          setMessage({ text: "❌ Error al guardar los cambios.", type: 'error' });
-          return oldRow;
-      }
-  };
-
 const handleEliminar = async (clave: string) => {
       const confirmacion = await Swal.fire({
           title: '¿Estás seguro?',
@@ -228,28 +200,66 @@ const handleEliminar = async (clave: string) => {
       }
   };
 
+  const handleGuardarEdicion = async () => {
+      if (!editForm) return;
+      if (!editForm.nombre?.trim() || !editForm.password?.trim() || !editForm.clave_perfiles) {
+          setMessage({ text: "Nombre, password y perfil son obligatorios.", type: 'error' });
+          return;
+      }
+
+      setSaving(true);
+      try {
+          const payload = {
+              usuario: editForm.usuario,
+              clave_perfiles: Number(editForm.clave_perfiles),
+              password: editForm.password?.toUpperCase() || '',
+              nombre: editForm.nombre?.toUpperCase() || '',
+              celular: editForm.celular,
+              telefono: editForm.telefono,
+              email: editForm.email
+          };
+
+          const res = await consumoApi.put('/api/Usuarios/sp_bw_cat_usuarios_upd', payload);
+          if (res.status === 200) {
+              setMessage({ text: "Usuario actualizado exitosamente.", type: 'success' });
+              setEditDialogOpen(false);
+              setEditForm(null);
+              fetchCatalogos();
+          }
+      } catch (error: any) {
+          setMessage({ text: error.response?.data?.mensaje || "Error al actualizar el registro.", type: 'error' });
+      } finally {
+          setSaving(false);
+      }
+  };
+
   const columns = useMemo<GridColDef[]>(() => [
-        { 
-        field: 'acciones', headerName: 'Eliminar', width: 90, sortable: false, filterable: false, align: 'center', headerAlign: 'center',
+        {
+        field: 'acciones', headerName: 'Acciones', width: 110, sortable: false, filterable: false, align: 'center', headerAlign: 'center',
         renderCell: (params: GridRenderCellParams) => (
-            <IconButton size="small" sx={{ color: '#d32f2f' }} onClick={() => handleEliminar(params.row.usuario)}>
-                <DeleteIcon />
-            </IconButton>
+            <Box sx={{ display: 'flex', gap: 0.5 }}>
+                <IconButton size="small" sx={{ color: '#333' }} onClick={() => { setEditForm({ ...params.row }); setEditDialogOpen(true); }}>
+                    <EditIcon fontSize="small" />
+                </IconButton>
+                <IconButton size="small" sx={{ color: '#d32f2f' }} onClick={() => handleEliminar(params.row.usuario)}>
+                    <DeleteIcon fontSize="small" />
+                </IconButton>
+            </Box>
         )
     },
     { field: 'usuario', headerName: 'Usuario', width: 120, fontWeight: 'bold', align: 'center', headerAlign: 'center' },
-    { field: 'nombre', headerName: 'Nombre', flex: 1, minWidth: 200, editable: true, align: 'left', headerAlign: 'center' },
+    { field: 'nombre', headerName: 'Nombre', flex: 1, minWidth: 200, align: 'left', headerAlign: 'center' },
     { 
-        field: 'clave_perfiles', headerName: 'Perfil ERP', width: 180, editable: true, align: 'center', headerAlign: 'center',
+        field: 'clave_perfiles', headerName: 'Perfil ERP', width: 180, align: 'center', headerAlign: 'center',
         type: 'singleSelect', valueOptions: [{ value: 0, label: '-- SELECCIONE --' }, ...perfiles.map(p => ({ value: p.id, label: p.descripcion }))]
     },
     { 
-        field: 'password', headerName: 'Password', width: 120, editable: true, align: 'center', headerAlign: 'center',
+        field: 'password', headerName: 'Password', width: 120, align: 'center', headerAlign: 'center',
         renderCell: () => '******' // Máscara para que no se vea en la tabla
     },
-    { field: 'celular', headerName: 'Celular', width: 120, editable: true, align: 'center', headerAlign: 'center' },
-    { field: 'telefono', headerName: 'Teléfono', width: 120, editable: true, align: 'center', headerAlign: 'center' },
-    { field: 'email', headerName: 'Email', width: 200, editable: true, align: 'left', headerAlign: 'center' },
+    { field: 'celular', headerName: 'Celular', width: 120, align: 'center', headerAlign: 'center' },
+    { field: 'telefono', headerName: 'Teléfono', width: 120, align: 'center', headerAlign: 'center' },
+    { field: 'email', headerName: 'Email', width: 200, align: 'left', headerAlign: 'center' },
 
   ], [perfiles]);
 
@@ -336,7 +346,6 @@ const handleEliminar = async (clave: string) => {
                   slotProps={{ toolbar: { showQuickFilter: true } }} 
                   density="compact"
                   disableRowSelectionOnClick
-                  processRowUpdate={processRowUpdate} 
                   onProcessRowUpdateError={(error) => console.error(error)}
                   sx={{ 
                       border: 'none', 
@@ -360,7 +369,53 @@ const handleEliminar = async (clave: string) => {
           </Paper>
         </Box>
 
-
+      {/* DIALOGO DE EDICION */}
+      <Dialog open={editDialogOpen} onClose={() => { setEditDialogOpen(false); setEditForm(null); }} maxWidth="sm" fullWidth>
+          <DialogTitle sx={{ backgroundColor: '#000', color: '#fff', fontWeight: 'bold' }}>
+              Editar Usuario: {editForm?.usuario}
+          </DialogTitle>
+          <DialogContent sx={{ pt: 3 }}>
+              <Grid container spacing={2} sx={{ mt: 0.5 }}>
+                  <Grid item xs={12}>
+                      <TextField {...commonProps} label="Nombre Completo*" value={editForm?.nombre || ''}
+                          onChange={(e) => setEditForm((f: any) => ({ ...f, nombre: e.target.value }))} />
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                      <TextField {...selectProps} select label="Perfil ERP*" value={editForm?.clave_perfiles ?? 0}
+                          onChange={(e) => setEditForm((f: any) => ({ ...f, clave_perfiles: Number(e.target.value) }))}>
+                          <MenuItem value={0}>-- SELECCIONE --</MenuItem>
+                          {perfiles.map(pf => <MenuItem key={`ep_${pf.id}`} value={pf.id}>{pf.descripcion}</MenuItem>)}
+                      </TextField>
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                      <TextField {...commonProps} type="password" label="Password*" value={editForm?.password || ''}
+                          onChange={(e) => setEditForm((f: any) => ({ ...f, password: e.target.value }))} />
+                  </Grid>
+                  <Grid item xs={12}>
+                      <TextField {...commonProps} label="Email" value={editForm?.email || ''}
+                          onChange={(e) => setEditForm((f: any) => ({ ...f, email: e.target.value }))} />
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                      <TextField {...commonProps} label="Celular" value={editForm?.celular || ''}
+                          onChange={(e) => setEditForm((f: any) => ({ ...f, celular: e.target.value }))} />
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                      <TextField {...commonProps} label="Teléfono" value={editForm?.telefono || ''}
+                          onChange={(e) => setEditForm((f: any) => ({ ...f, telefono: e.target.value }))} />
+                  </Grid>
+              </Grid>
+          </DialogContent>
+          <DialogActions sx={{ p: 2, gap: 1 }}>
+              <Button variant="contained" color="inherit" onClick={() => { setEditDialogOpen(false); setEditForm(null); }}
+                  sx={{ fontWeight: 'bold', color: 'black', backgroundColor: '#e0e0e0' }}>
+                  Cancelar
+              </Button>
+              <Button variant="contained" onClick={handleGuardarEdicion} disabled={saving}
+                  sx={{ fontWeight: 'bold', backgroundColor: '#333333', color: 'white', '&:hover': { backgroundColor: '#555555' } }}>
+                  {saving ? 'Guardando...' : 'Guardar'}
+              </Button>
+          </DialogActions>
+      </Dialog>
 
     </Box>
   );

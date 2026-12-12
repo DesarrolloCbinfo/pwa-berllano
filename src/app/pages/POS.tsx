@@ -1248,13 +1248,6 @@ const handleValidarAutorizacionCobrar = async () => {
   setPuntosGanados(0);
 
   fetchFormasPago();
-  if (isVentaEnProceso) {
-    setAuthCobrarUsuario('');
-    setAuthCobrarPassword('');
-    setAuthCobrarError('');
-    setModalAuthCobrarOpen(true);
-    return;
-  }
   setModalCobroOpen(true);
 };
 
@@ -1526,6 +1519,27 @@ const verificaDatosVenta = () => {
           confirmButtonText: 'Aceptar'
         });
 
+        // Limpieza de pantalla INMEDIATA (Emula inicializa_pantalla() de
+        // Access): la venta ya quedo registrada, el cobro y la impresion del
+        // ticket no deben dejar el carrito congelado en pantalla.
+        setModalCobroOpen(false);
+        setDetallesVenta([]);
+        setClienteSeleccionado({ No_cliente: '00001', nombre: 'PÚBLICO EN GENERAL', ap_paterno: null, ap_materno: null });
+        setEstilistaSeleccionado('');
+        setAuxiliarSeleccionado('');
+        setPagosRegistro([]);
+        setSumaManual(0);
+        setPagoEfectivo(0);
+        setTmpPagoEfectivo(0);
+        setPuntosPago(0);
+        setCuentaPuntos("");
+        setCuentaRecompensa("");
+        setNc(0);
+        setBonificacion(0);
+        setFolioDev("");
+        setIsVentaEnProceso(false);
+        setFinalizandoVenta(false);
+
         // Ticket de venta por el worker: sp_ticket_venta arma las lineas
         // fiscales y el API las entrega ya mapeadas al contrato del worker.
         try {
@@ -1587,24 +1601,6 @@ const verificaDatosVenta = () => {
         } catch (err: any) {
           console.error('Error verificando retiros:', err?.message || err);
         }
-
-        // Limpieza de pantalla (Emula inicializa_pantalla() de Access)
-        setModalCobroOpen(false);
-        setDetallesVenta([]);
-        setClienteSeleccionado({ No_cliente: '00001', nombre: 'PÚBLICO EN GENERAL', ap_paterno: null, ap_materno: null });
-        setEstilistaSeleccionado('');
-        setAuxiliarSeleccionado('');
-        setPagosRegistro([]);
-        setSumaManual(0);
-        setPagoEfectivo(0);
-        setTmpPagoEfectivo(0);
-        setPuntosPago(0);
-        setCuentaPuntos("");
-        setCuentaRecompensa("");
-        setNc(0);
-        setBonificacion(0);
-        setFolioDev("");
-        setIsVentaEnProceso(false);
       } else {
         Swal.fire({
           icon: 'error',
@@ -2350,9 +2346,16 @@ const fetchDetalleVenta = async (cliente: string, estilista: string, ventaOrigen
       };
       detalles.push(productoDetalle);
     }
-    
+
+    // Si el cliente no tiene renglones en proceso, no se altera la pantalla:
+    // permite reutilizar esta funcion como verificacion automatica al
+    // seleccionar un cliente sin sobrescribir el carrito ni al cliente.
+    if (detalles.length === 0) {
+      return;
+    }
+
     setDetallesVenta(detalles);
-    
+
     // Configurar cliente con nombre completo y tarjeta del SP de detalle (o fallback a ventaOrigen)
     setClienteSeleccionado({
       No_cliente: venta.cve_cliente,
@@ -3180,6 +3183,11 @@ return (
           ap_materno: clientePreview.ap_materno || '',
           tarjeta: clientePreview.tarjeta || null
         });
+        // Si el cliente tiene ventas en proceso, se cargan directo a la tabla
+        // (fetchDetalleVenta no altera la pantalla cuando no hay renglones).
+        if (clientePreview.No_cliente) {
+          void fetchDetalleVenta(clientePreview.No_cliente, '');
+        }
       }
       setModalClienteOpen(false);
     } 
@@ -3717,12 +3725,7 @@ return (
   <Dialog 
     maxWidth={isMobile ? "md" : "lg"} 
     fullWidth
-    open={modalInsumosOpen} 
-    onClose={() => {
-      setModalInsumosOpen(false); 
-      setProductoPrincipal(null);
-      setInsumosSeleccionados([]);
-    }}
+    open={modalInsumosOpen}
     PaperProps={{
       sx: {
         m: { xs: 1, sm: 2 },
@@ -3738,16 +3741,6 @@ return (
     <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
       Seleccionar Insumos para: {productoPrincipal?.descripcion}
     </Typography>
-    <IconButton
-      onClick={() => {
-        setModalInsumosOpen(false);
-        setProductoPrincipal(null);
-        setInsumosSeleccionados([]);
-      }}
-      sx={{ color: '#fff', '&:hover': { backgroundColor: 'rgba(255,255,255,0.1)' } }}
-    >
-      <Typography sx={{ fontSize: '1.5rem', fontWeight: 'bold' }}>×</Typography>
-    </IconButton>
   </DialogTitle>
   <DialogContent sx={{ p: { xs: 2, sm: 3 } }}>
     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>

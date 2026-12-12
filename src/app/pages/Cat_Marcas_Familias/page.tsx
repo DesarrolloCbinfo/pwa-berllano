@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Typography,
@@ -28,6 +28,7 @@ import Swal from 'sweetalert2';
 import { useSessionContext } from '../../../context/SessionProvider'; 
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
+import EditIcon from '@mui/icons-material/Edit';
 
 // --- ESTILOS BERLLANO ELEGANTE (TONALIDADES NEUTRAS) ---
 // 1. Estilo General (Altura fija de 50px con detalles elegantes)
@@ -92,6 +93,7 @@ const Cat_MarcasFamilias: React.FC = () => {
   // --- ESTADOS ---
   const [marcas, setMarcas] = useState<MarcaItem[]>([]);
   const [rows, setRows] = useState<FamiliaRow[]>([]);
+  const originalRowsRef = useRef<FamiliaRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   
@@ -126,6 +128,10 @@ const Cat_MarcasFamilias: React.FC = () => {
   const [openAdd, setOpenAdd] = useState(false);
   const [newFormData, setNewFormData] = useState({ id_marca: '', familia: '' });
 
+  // Estados para el dialogo de edicion
+  const [openEdit, setOpenEdit] = useState(false);
+  const [editData, setEditData] = useState<FamiliaRow | null>(null);
+
   // --- CARGA INICIAL ---
   useEffect(() => {
     cargarDatos();
@@ -142,6 +148,7 @@ const cargarDatos = async () => {
       // 2. Cargar Filas de la Tabla - Burlando el caché
       const resFamilias = await consumoApi.get(`/api/CatMarcasFamilias/sp_bw_cat_marcasfamilias_sel?_t=${new Date().getTime()}`);
       setRows(resFamilias.data);
+      originalRowsRef.current = resFamilias.data;
 
     } catch (error) {
       console.error("Error cargando datos", error);
@@ -150,69 +157,67 @@ const cargarDatos = async () => {
       setLoading(false);
     }
   };
-  // --- LÓGICA DE GUARDADO (AUTO-SAVE) ---
-  const guardarCambioEnBD = async (row: FamiliaRow, originalRow?: FamiliaRow) => {
-    // Verificar si realmente hubo cambios
-    if (originalRow) {
-      const sinCambios = (
-        originalRow.id_familia === row.id_familia &&
-        originalRow.id_marca === row.id_marca &&
-        originalRow.familia === row.familia
-      );
-      
-      if (sinCambios) {
-        return; // No hay cambios, no mostrar alerta
-      }
+  // --- EDICION POR DIALOGO ---
+  const handleOpenEdit = (row: FamiliaRow) => {
+    setEditData({ ...row });
+    setOpenEdit(true);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editData) return;
+
+    if (!editData.familia || editData.familia.trim() === '') {
+      Swal.fire({
+        title: 'Atención',
+        text: 'La descripción de la familia no puede quedar vacía',
+        icon: 'warning',
+        confirmButtonColor: '#333333'
+      });
+      return;
     }
 
+    const originalRow = originalRowsRef.current.find(
+      r => r.id_familia === editData.id_familia
+    );
+    if (originalRow &&
+        originalRow.id_marca === editData.id_marca &&
+        originalRow.familia === editData.familia) {
+      setOpenEdit(false);
+      return;
+    }
+
+    setSaving(true);
     try {
-        await consumoApi.put('/api/CatMarcasFamilias/sp_bw_cat_marcasfamilias_upd', null, { 
-            params: { 
-                id_familia: row.id_familia,
-                id_marca: row.id_marca,
-                familia: row.familia 
-            }
-        });
-        // SweetAlert de éxito
-        Swal.fire({
-          title: '¡Actualizado!',
-          text: 'El campo se ha actualizado correctamente',
-          icon: 'success',
-          confirmButtonColor: '#000000ff',
-          timer: 2000,
-          showConfirmButton: false
-        });
+      await consumoApi.put('/api/CatMarcasFamilias/sp_bw_cat_marcasfamilias_upd', null, {
+        params: {
+          id_familia: editData.id_familia,
+          id_marca: editData.id_marca,
+          familia: editData.familia
+        }
+      });
+      setRows(prev => prev.map(r => r.id_familia === editData.id_familia ? { ...editData } : r));
+      const idx = originalRowsRef.current.findIndex(r => r.id_familia === editData.id_familia);
+      if (idx >= 0) originalRowsRef.current[idx] = { ...editData };
+      setOpenEdit(false);
+      Swal.fire({
+        title: '¡Actualizado!',
+        text: 'La familia se ha actualizado correctamente',
+        icon: 'success',
+        confirmButtonColor: '#000000ff',
+        timer: 2000,
+        showConfirmButton: false
+      });
     } catch (error) {
-        console.error(error);
-        // SweetAlert de error
-        Swal.fire({
-          title: 'Error',
-          text: 'No se pudo actualizar el campo',
-          icon: 'error',
-          confirmButtonColor: '#000000ff'
-        });
+      console.error(error);
+      Swal.fire({
+        title: 'Error',
+        text: 'No se pudo actualizar la familia',
+        icon: 'error',
+        confirmButtonColor: '#000000ff'
+      });
+    } finally {
+      setSaving(false);
     }
-  };
-
-  // --- MANEJO DE EDICIÓN EN GRILLA ---
-  
-  // 1. Actualización visual inmediata
-  const handleRowChange = (index: number, field: keyof FamiliaRow, value: any) => {
-    const newRows = [...rows];
-    const originalRow = { ...newRows[index] }; // Guardar valor original
-    newRows[index] = { ...newRows[index], [field]: value };
-    setRows(newRows);
-
-    // CASO ESPECIAL: Si cambiaron el Combo (Marca), guardamos YA.
-    if (field === 'id_marca') {
-        guardarCambioEnBD(newRows[index], originalRow);
-    }
-  };
-
-  // 2. Evento al salir de la caja de texto (onBlur)
-  const handleBlur = (index: number) => {
-    const originalRow = rows[index]; // Valor actual antes del cambio
-    guardarCambioEnBD(rows[index], originalRow);
   };
 
 const handleAdd = async () => {
@@ -333,10 +338,20 @@ return (
                   borderBottom: '2px solid #000', 
                   textAlign: 'center', 
                   fontSize: '1rem', 
-                  width: '60%',
+                  width: '45%',
                   color: '#333'
                 }}>
                   Familia
+                </TableCell>
+                <TableCell sx={{ 
+                  fontWeight: 'bold', 
+                  borderBottom: '2px solid #000', 
+                  textAlign: 'center', 
+                  fontSize: '1rem', 
+                  width: '15%',
+                  color: '#333'
+                }}>
+                  Acciones
                 </TableCell>
               </TableRow>
             </TableHead>
@@ -347,29 +362,24 @@ return (
                   '&:hover': { backgroundColor: '#f0f0f0' }
                 }}>
                   
-                  {/* COLUMNA 1: MARCA (DROPDOWN) */}
-                  <TableCell sx={{ padding: '12px 16px' }}>
-                    <Select
-                      {...selectProps}
-                      value={row.id_marca || ''}
-                      onChange={(e) => handleRowChange(index, 'id_marca', e.target.value)}
-                    >
-                      {marcas.map((m) => (
-                        <MenuItem key={m.id} value={m.id}>
-                          {m.marca}
-                        </MenuItem>
-                      ))}
-                    </Select>
+                  {/* COLUMNA 1: MARCA */}
+                  <TableCell sx={{ padding: '12px 16px', textAlign: 'center' }}>
+                    {marcas.find(m => m.id === row.id_marca)?.marca || row.marca_desc || ''}
                   </TableCell>
 
-                  {/* COLUMNA 2: FAMILIA (TEXTO) */}
-                  <TableCell sx={{ padding: '12px 16px' }}>
-                    <TextField
-                      {...commonProps}
-                      value={row.familia || ''}
-                      onChange={(e) => handleRowChange(index, 'familia', e.target.value)}
-                      onBlur={() => handleBlur(index)} // <--- Dispara el guardado al salir
-                    />
+                  {/* COLUMNA 2: FAMILIA */}
+                  <TableCell sx={{ padding: '12px 16px', textAlign: 'center' }}>
+                    {row.familia}
+                  </TableCell>
+
+                  {/* COLUMNA 3: ACCIONES */}
+                  <TableCell sx={{ padding: '12px 16px', textAlign: 'center' }}>
+                    <IconButton
+                      onClick={() => handleOpenEdit(row)}
+                      sx={{ color: '#333', '&:hover': { bgcolor: 'rgba(0,0,0,0.08)' } }}
+                    >
+                      <EditIcon />
+                    </IconButton>
                   </TableCell>
 
                 </TableRow>
@@ -458,6 +468,90 @@ return (
             variant="contained" 
             disabled={saving}
             sx={{ 
+              bgcolor: '#000000ff', color: 'white', borderRadius: '8px', fontWeight: 600, textTransform: 'none',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)', transition: 'all 0.3s ease',
+              '&:hover': { bgcolor: '#333333', transform: 'translateY(-1px)', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)' }
+            }}
+          >
+            {saving ? 'Guardando...' : 'Guardar'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* MODAL PARA EDITAR FAMILIA */}
+      <Dialog
+        open={openEdit}
+        onClose={() => setOpenEdit(false)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: '16px',
+            boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
+            border: '1px solid #e0e0e0',
+            overflow: 'hidden',
+            background: 'linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%)'
+          }
+        }}
+      >
+        <Box sx={{ background: 'linear-gradient(135deg, #333333 0%, #555555 100%)', color: 'white', p: 3, position: 'relative', overflow: 'hidden' }}>
+          <Box sx={{ position: 'relative', zIndex: 2 }}>
+            <Typography variant="h5" component="h2" sx={{ fontWeight: 'bold', mb: 1 }}>
+              Editar Familia
+            </Typography>
+            <Typography variant="body2" sx={{ opacity: 0.9, fontSize: '0.875rem' }}>
+              Modifique la marca o el nombre de la familia
+            </Typography>
+          </Box>
+          <Box sx={{ position: 'absolute', top: -20, right: -20, width: 120, height: 120, borderRadius: '50%', background: 'rgba(255,255,255,0.05)', zIndex: 1 }} />
+          <IconButton
+            onClick={() => setOpenEdit(false)}
+            sx={{ position: 'absolute', top: 16, right: 16, color: 'white', zIndex: 3, bgcolor: 'rgba(255,255,255,0.1)', '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' } }}
+          >
+            <CloseIcon />
+          </IconButton>
+        </Box>
+
+        <DialogContent sx={{ p: 3, backgroundColor: '#ffffff' }}>
+          <Grid container spacing={2} sx={{ mt: 0.5 }}>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                {...selectProps}
+                select
+                label="Marca *"
+                value={editData?.id_marca ?? ''}
+                onChange={(e) => setEditData(prev => prev ? { ...prev, id_marca: Number(e.target.value) } : prev)}
+              >
+                <MenuItem value="" disabled>-- Seleccione una Marca --</MenuItem>
+                {marcas.map((m) => (
+                  <MenuItem key={m.id} value={m.id}>{m.marca}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                {...commonProps}
+                label="Nombre de la Familia *"
+                value={editData?.familia ?? ''}
+                onChange={(e) => setEditData(prev => prev ? { ...prev, familia: e.target.value } : prev)}
+              />
+            </Grid>
+          </Grid>
+        </DialogContent>
+
+        <DialogActions sx={{ borderTop: '1px solid #e0e0e0', pt: 2, px: 3, pb: 2, backgroundColor: '#f8f9fa' }}>
+          <Button
+            onClick={() => setOpenEdit(false)}
+            color="inherit"
+            sx={{ borderRadius: '8px', fontWeight: 500, transition: 'all 0.3s ease', '&:hover': { backgroundColor: '#e0e0e0', color: '#333' } }}
+          >
+            Cancelar
+          </Button>
+          <Button
+            onClick={handleSaveEdit}
+            variant="contained"
+            disabled={saving}
+            sx={{
               bgcolor: '#000000ff', color: 'white', borderRadius: '8px', fontWeight: 600, textTransform: 'none',
               boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)', transition: 'all 0.3s ease',
               '&:hover': { bgcolor: '#333333', transform: 'translateY(-1px)', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)' }
