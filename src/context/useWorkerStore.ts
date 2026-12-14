@@ -8,7 +8,7 @@ import type {
   TipoRecursoWorker,
 } from "../interfaces/workerInterfaces";
 
-export const API_CENTRAL_BASE_URL = "http://217.216.95.62:8079/";
+export const API_CENTRAL_BASE_URL = "http://2127.0.0.1:8079/";
 
 const apiCentral = axios.create({
   baseURL: API_CENTRAL_BASE_URL,

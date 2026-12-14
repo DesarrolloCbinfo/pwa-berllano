@@ -87,6 +87,10 @@ import ConteosAdminPage from './pages/ConteosAdmin/page';
 import ConteosActivos from './pages/ConteosAdmin/ConteosActivos';
 import RegistroConteo from './pages/Conteos/RegistroConteo';
 import ProductosConteo from './pages/Conteos/ProductosConteo';
+import AsistenciaChecador from './pages/asistencia/Checador/page';
+import AsistenciaHorarios from './pages/asistencia/Horarios/page';
+import AsistenciaReportes from './pages/asistencia/Reportes/page';
+import AsistenciaBitacora from './pages/asistencia/Bitacora/page';
 
 
 
@@ -183,8 +187,12 @@ function App() {
           <Route path='/conteos' element={<Layout><ConteosPage /></Layout>} />
           <Route path='/conteos/admin' element={<Layout><ConteosAdminPage /></Layout>} />
           <Route path='/conteos/admin/activos' element={<Layout><ConteosActivos /></Layout>} />
-          <Route path='/conteos/registro/:idConteo' element={<Layout><RegistroConteo /></Layout>} />
-          <Route path='/conteos/productos/:idConteo' element={<Layout><ProductosConteo /></Layout>} />
+           <Route path='/conteos/registro/:idConteo' element={<Layout><RegistroConteo /></Layout>} />
+           <Route path='/conteos/productos/:idConteo' element={<Layout><ProductosConteo /></Layout>} />
+           <Route path='/asistencia/checador' element={<Layout><AsistenciaChecador /></Layout>} />
+           <Route path='/asistencia/horarios' element={<Layout><AsistenciaHorarios /></Layout>} />
+           <Route path='/asistencia/reportes' element={<Layout><AsistenciaReportes /></Layout>} />
+           <Route path='/asistencia/bitacora' element={<Layout><AsistenciaBitacora /></Layout>} />
 
 
        

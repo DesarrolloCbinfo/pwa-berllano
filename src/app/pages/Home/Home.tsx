@@ -16,6 +16,7 @@ import {
   Receipt,
   Warehouse,
   AccountBalance,
+  Fingerprint,
 } from '@mui/icons-material';
 import { routes } from '../../../utils/Routes';
 
@@ -263,6 +264,13 @@ const Home: React.FC = () => {
     { id: 'turnosDobles', title: 'Turnos Dobles', path: routes.Cat_turnos_dobles },
   ];
 
+  const asistenciaItems = [
+    { id: 'asistenciaChecador', title: 'Reloj Checador', path: routes.asistenciaChecador },
+    { id: 'asistenciaHorarios', title: 'Horarios y Proyección', path: routes.asistenciaHorarios },
+    { id: 'asistenciaReportes', title: 'Incidencias y Asistencias', path: routes.asistenciaReportes },
+    { id: 'asistenciaBitacora', title: 'Bitácora y Ajustes Manuales', path: routes.asistenciaBitacora },
+  ];
+
  
 
   return (
@@ -424,6 +432,25 @@ const Home: React.FC = () => {
                       onClick={() => navigate(catalog.path)}
                     >
                       <Folder className={styles.catalogIcon} />
+                      <span>{catalog.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className={styles.catalogSubsection} style={{ gridColumn: '1 / -1' }}>
+                <h3 className={styles.subsectionTitle}>
+                  <Fingerprint className={styles.sectionIcon} />
+                  Asistencia
+                </h3>
+                <div className={styles.catalogsGrid}>
+                  {asistenciaItems.map((catalog) => (
+                    <button
+                      key={catalog.id}
+                      className={styles.catalogCard}
+                      onClick={() => navigate(catalog.path)}
+                    >
+                      <Fingerprint className={styles.catalogIcon} />
                       <span>{catalog.title}</span>
                     </button>
                   ))}

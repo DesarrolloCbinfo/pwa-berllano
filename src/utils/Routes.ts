@@ -92,4 +92,10 @@ export const routes = {
   conteoProductos: (idConteo: number | string) => `/conteos/productos/${idConteo}`,
   conteoAdmin: "/conteos/admin",
   conteoActivos: "/conteos/admin/activos",
+
+  //Asistencia
+  asistenciaChecador: "/asistencia/checador",
+  asistenciaHorarios: "/asistencia/horarios",
+  asistenciaReportes: "/asistencia/reportes",
+  asistenciaBitacora: "/asistencia/bitacora",
 };

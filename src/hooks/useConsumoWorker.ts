@@ -206,9 +206,9 @@ export const useConsumoWorker = () => {
   const resolverRecurso = useWorkerStore((s) => s.resolverRecurso);
 
   const resolverYMostrar = useCallback(
-    (tipo: TipoRecursoWorker): IRecursoResuelto | null => {
+    (tipo: TipoRecursoWorker, mostrarAviso = true): IRecursoResuelto | null => {
       const resuelto = resolverRecurso(tipo);
-      if (!resuelto) {
+      if (!resuelto && mostrarAviso) {
         Swal.fire({
           icon: "info",
           title: "Selecciona una caja",
@@ -393,25 +393,29 @@ export const useConsumoWorker = () => {
     [resolverYMostrar]
   );
 
-  const identificarHuellaWorker = useCallback(async (): Promise<string | null> => {
-    const resuelto = resolverYMostrar("LectorHuella");
-    if (!resuelto) return null;
+  const identificarHuellaWorker = useCallback(
+    async (opciones?: { silenciarErrores?: boolean }): Promise<string | null> => {
+      const silenciarErrores = opciones?.silenciarErrores ?? false;
+      const resuelto = resolverYMostrar("LectorHuella", !silenciarErrores);
+      if (!resuelto) return null;
 
-    try {
-      const { data } = await ejecutarPeticionWorker<IBiometriaIdentificarResponse>(
-        resuelto,
-        {
-          method: "POST",
-          url: "/api/biometria/identificar",
-        },
-        30_000
-      );
-      return data?.claveEmpleado ?? null;
-    } catch (e) {
-      mostrarError(e as AxiosError);
-      return null;
-    }
-  }, [resolverYMostrar]);
+      try {
+        const { data } = await ejecutarPeticionWorker<IBiometriaIdentificarResponse>(
+          resuelto,
+          {
+            method: "POST",
+            url: "/api/biometria/identificar",
+          },
+          30_000
+        );
+        return data?.claveEmpleado ?? null;
+      } catch (e) {
+        if (!silenciarErrores) mostrarError(e as AxiosError);
+        return null;
+      }
+    },
+    [resolverYMostrar]
+  );
 
   const recargarCacheHuellasWorker = useCallback(async (): Promise<boolean> => {
     const resuelto = resolverYMostrar("LectorHuella");

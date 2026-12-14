@@ -47,10 +47,12 @@ const SidebarHorizontal = () => {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   const [anchorModuloComercial, setAnchorModuloComercial] = useState<null | HTMLElement>(null);
+  const [anchorAsistencia, setAnchorAsistencia] = useState<null | HTMLElement>(null);
   const [anchorPerfil, setAnchorPerfil] = useState<null | HTMLElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const openModuloComercial = Boolean(anchorModuloComercial);
+  const openAsistencia = Boolean(anchorAsistencia);
   const openPerfil = Boolean(anchorPerfil);
 
   // Datos y funciones necesarias
@@ -163,6 +165,23 @@ const SidebarHorizontal = () => {
             <MenuItem onClick={() => { setAnchorModuloComercial(null); navigate(routes.facturacion); }}>Facturación</MenuItem>
             <MenuItem onClick={() => { setAnchorModuloComercial(null); navigate(routes.conteos); }}>Conteos</MenuItem>
             <MenuItem onClick={() => { setAnchorModuloComercial(null); navigate(routes.conteoAdmin); }}>Administración Conteos</MenuItem>
+        </Menu>
+
+        {!isMobile && (
+          <Button color="inherit" onClick={(e) => setAnchorAsistencia(e.currentTarget)}>
+            ASISTENCIA
+          </Button>
+        )}
+
+        <Menu
+          anchorEl={anchorAsistencia}
+          open={openAsistencia}
+          onClose={() => setAnchorAsistencia(null)}
+        >
+          <MenuItem onClick={() => { setAnchorAsistencia(null); navigate(routes.asistenciaChecador); }}>Reloj Checador</MenuItem>
+          <MenuItem onClick={() => { setAnchorAsistencia(null); navigate(routes.asistenciaHorarios); }}>Horarios y Proyección</MenuItem>
+          <MenuItem onClick={() => { setAnchorAsistencia(null); navigate(routes.asistenciaReportes); }}>Incidencias y Asistencias</MenuItem>
+          <MenuItem onClick={() => { setAnchorAsistencia(null); navigate(routes.asistenciaBitacora); }}>Bitácora y Ajustes Manuales</MenuItem>
         </Menu>
 
         {/* PERFIL - Oculto en móvil */}
@@ -329,6 +348,25 @@ const SidebarHorizontal = () => {
           </ListItemButton>
 
           <Divider sx={{ my: 1 }} />
+
+          <ListItem>
+            <ListItemText
+              primary="Asistencia"
+              primaryTypographyProps={{ fontWeight: 700, color: "#1a365d", fontSize: 13 }}
+            />
+          </ListItem>
+          <ListItemButton onClick={() => { navigate(routes.asistenciaChecador); setDrawerOpen(false); }}>
+            <ListItemText primary="Reloj Checador" />
+          </ListItemButton>
+          <ListItemButton onClick={() => { navigate(routes.asistenciaHorarios); setDrawerOpen(false); }}>
+            <ListItemText primary="Horarios y Proyección" />
+          </ListItemButton>
+          <ListItemButton onClick={() => { navigate(routes.asistenciaReportes); setDrawerOpen(false); }}>
+            <ListItemText primary="Incidencias y Asistencias" />
+          </ListItemButton>
+          <ListItemButton onClick={() => { navigate(routes.asistenciaBitacora); setDrawerOpen(false); }}>
+            <ListItemText primary="Bitácora y Ajustes Manuales" />
+          </ListItemButton>
 
           <Divider sx={{ my: 1 }} />
 
