@@ -84,6 +84,8 @@ export const routes = {
   pedidosProveedores: "/pedidos-proveedores",
   administracionErogaciones: "/administracion-erogaciones",
   tesoreria: "/tesoreria",
+  reimpresionVentas: "/reimpresion-ventas",
+  devolucionVenta: "/devolucion-venta",
   recepcionMercanciaAdministracion: "/recepcion-mercancia-administracion",
 
   //Conteos

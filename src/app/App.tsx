@@ -91,6 +91,8 @@ import AsistenciaChecador from './pages/asistencia/Checador/page';
 import AsistenciaHorarios from './pages/asistencia/Horarios/page';
 import AsistenciaReportes from './pages/asistencia/Reportes/page';
 import AsistenciaBitacora from './pages/asistencia/Bitacora/page';
+import ReimpresionVentas from './pages/ReimpresionVentas/page';
+import DevolucionVenta from './pages/DevolucionVenta/page';
 
 
 
@@ -168,6 +170,8 @@ function App() {
           <Route path='/cat_Categorias' element={<Layout><CatCategorias/></Layout>} />
            <Route path='/cat_PermisosDeptos' element={<Layout><CatPermisosDeptos/></Layout>} />
            <Route path='/validacion_productos_servicios' element={<Layout><ValidacionProductosServicios/></Layout>} />
+           <Route path='/reimpresion-ventas' element={<Layout><ReimpresionVentas/></Layout>} />
+           <Route path='/devolucion-venta' element={<Layout><DevolucionVenta/></Layout>} />
            <Route path='/cartelera-digital' element={<Layout><CarteleraDigital /></Layout>} />
            <Route path='/facturacion' element={<Layout><Facturacion /></Layout>} />
            <Route path='/inventario' element={<Layout><Inventario /></Layout>} />

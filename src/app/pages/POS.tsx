@@ -2503,13 +2503,14 @@ return (
           
           {/* Renglón 1: Cliente y Estilista */}
           <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, width: '100%', gap: 1 }}>
-            <Box sx={{ display: 'flex', flex: 1.5, gap: 0.5 }}>
+            <Box sx={{ display: 'flex', flex: 1.5, gap: 0.5, flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
               <TextField
                 size="small"
                 label="Cliente"
                 value={clienteSeleccionado ? `${clienteSeleccionado.nombre} ${clienteSeleccionado.ap_paterno || ''} ${clienteSeleccionado.ap_materno || ''}`.trim() : ""}
                 fullWidth
                 InputProps={{ readOnly: true }}
+                sx={{ flex: { xs: '1 1 100%', md: '1 1 auto' } }}
               />
               <Button
                 size="small"
@@ -2657,11 +2658,11 @@ return (
           </Box>
 
           {/* Renglón 3: Barra de Acciones Intermedia */}
-          <Box sx={{ display: "flex", gap: 1, mt: 0.5, mb: 0.5 }}>
+          <Box sx={{ display: "flex", gap: 1, mt: 0.5, mb: 0.5, flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
             <Button
               size="small"
               variant="contained"
-              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', '&:hover': { backgroundColor: '#757575' } }}
+              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', flex: { xs: '1 1 calc(50% - 8px)', sm: '0 0 auto' }, minHeight: { xs: '48px', sm: 'auto' }, '&:hover': { backgroundColor: '#757575' } }}
               onClick={handleCobrarClick}
             >
               Cobrar
@@ -2669,7 +2670,7 @@ return (
             <Button
               size="small"
               variant="contained"
-              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', '&:hover': { backgroundColor: '#757575' } }}
+              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', flex: { xs: '1 1 calc(50% - 8px)', sm: '0 0 auto' }, minHeight: { xs: '48px', sm: 'auto' }, '&:hover': { backgroundColor: '#757575' } }}
               onClick={() => {
                 fetchVentasEnProceso();
                 setModalVentasEnProcesoOpen(true);
@@ -2680,7 +2681,7 @@ return (
             <Button
               size="small"
               variant="contained"
-              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', '&:hover': { backgroundColor: '#757575' } }}
+              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', flex: { xs: '1 1 calc(50% - 8px)', sm: '0 0 auto' }, minHeight: { xs: '48px', sm: 'auto' }, '&:hover': { backgroundColor: '#757575' } }}
               onClick={() => {
                 fetchVentasEnProceso();
                 fetchClientesServicioTC();
@@ -2692,7 +2693,7 @@ return (
             <Button
               size="small"
               variant="contained"
-              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', '&:hover': { backgroundColor: '#757575' } }}
+              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', flex: { xs: '1 1 calc(50% - 8px)', sm: '0 0 auto' }, minHeight: { xs: '48px', sm: 'auto' }, '&:hover': { backgroundColor: '#757575' } }}
               onClick={() => {
                 if (!clienteSeleccionado) return;
                 setTodosLosClientes([]);
@@ -2710,7 +2711,7 @@ return (
             <Button
               size="small"
               variant="contained" 
-              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', '&:hover': { backgroundColor: '#757575' } }}
+              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', flex: { xs: '1 1 calc(50% - 8px)', sm: '0 0 auto' }, minHeight: { xs: '48px', sm: 'auto' }, '&:hover': { backgroundColor: '#757575' } }}
               onClick={handleCobrarClick}
             >
               Cobrar
@@ -2718,7 +2719,7 @@ return (
             <Button 
               size="small"
               variant="contained" 
-              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', '&:hover': { backgroundColor: '#757575' } }}
+              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', flex: { xs: '1 1 calc(50% - 8px)', sm: '0 0 auto' }, minHeight: { xs: '48px', sm: 'auto' }, '&:hover': { backgroundColor: '#757575' } }}
               onClick={() => {
                 fetchVentasEnProceso();
                 setModalVentasEnProcesoOpen(true);
@@ -2741,7 +2742,7 @@ return (
             <Button
               size="small"
               variant="contained"
-              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', '&:hover': { backgroundColor: '#757575' } }}
+              sx={{ backgroundColor: '#9e9e9e', color: 'black', fontWeight: 'bold', flex: { xs: '1 1 calc(50% - 8px)', sm: '0 0 auto' }, minHeight: { xs: '48px', sm: 'auto' }, '&:hover': { backgroundColor: '#757575' } }}
               onClick={() => {
                 if (!clienteSeleccionado) return;
                 setTodosLosClientes([]);
@@ -2769,14 +2770,15 @@ return (
 
         {/* === TABLA DE VENTAS === */}
         <Box sx={{ 
-          height: 'calc(100vh - 320px)',
+          height: { xs: 'calc(100vh - 420px)', sm: 'calc(100vh - 320px)' },
+          minHeight: '300px',
           mb: 1,
           border: '1px solid #e0e0e0',
           borderRadius: 1,
           backgroundColor: '#fcfcfc',     
           
           '& > *': { height: '100% !important' },
-          '& .MuiTableContainer-root': { height: '100% !important', overflowX: 'hidden !important' },
+          '& .MuiTableContainer-root': { height: '100% !important', overflowX: 'auto !important' },
           '& .MuiPaper-root': { height: '100% !important', boxShadow: 'none' },
           
           '& .MuiTableCell-root': {

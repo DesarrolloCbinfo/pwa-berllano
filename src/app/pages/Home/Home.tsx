@@ -234,6 +234,7 @@ const Home: React.FC = () => {
     { id: 'corteDia', title: 'Corte Día', path: routes.corte_dia },
     { id: 'reimpresionVentas', title: 'Reimpresión de Ventas', path: routes.reimpresionVentas },
     { id: 'validacionProductosServicios', title: 'Validación de Productos y Servicios', path: routes.Validacion_Productos_Servicios },
+    { id: 'devolucionVenta', title: 'Devolución sobre Venta', path: routes.devolucionVenta },
 
 
   ];

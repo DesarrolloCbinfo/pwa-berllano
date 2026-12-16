@@ -160,6 +160,8 @@ const SidebarHorizontal = () => {
             <MenuItem onClick={() => { setAnchorModuloComercial(null); navigate(routes.retiros); }}>Retiros</MenuItem>     
             <MenuItem onClick={() => { setAnchorModuloComercial(null); navigate(routes.corte_parcial); }}>Corte parcial</MenuItem>   
             <MenuItem onClick={() => { setAnchorModuloComercial(null); navigate(routes.corte_dia); }}>Corte Dia</MenuItem>
+            <MenuItem onClick={() => { setAnchorModuloComercial(null); navigate(routes.reimpresionVentas); }}>Reimpresión de Ventas</MenuItem>
+            <MenuItem onClick={() => { setAnchorModuloComercial(null); navigate(routes.devolucionVenta); }}>Devolución sobre Venta</MenuItem>
             <MenuItem onClick={() => { setAnchorModuloComercial(null); navigate(routes.Validacion_Productos_Servicios); }}>Validación de Productos y Servicios</MenuItem>
             <MenuItem onClick={() => { setAnchorModuloComercial(null); navigate(routes.carteleraDigital); }}>Cartelera Digital</MenuItem>
             <MenuItem onClick={() => { setAnchorModuloComercial(null); navigate(routes.facturacion); }}>Facturación</MenuItem>
@@ -330,6 +332,12 @@ const SidebarHorizontal = () => {
           </ListItemButton>
           <ListItemButton onClick={() => { navigate(routes.corte_dia); setDrawerOpen(false); }}>
             <ListItemText primary="Corte Día" />
+          </ListItemButton>
+          <ListItemButton onClick={() => { navigate(routes.reimpresionVentas); setDrawerOpen(false); }}>
+            <ListItemText primary="Reimpresión de Ventas" />
+          </ListItemButton>
+          <ListItemButton onClick={() => { navigate(routes.devolucionVenta); setDrawerOpen(false); }}>
+            <ListItemText primary="Devolución sobre Venta" />
           </ListItemButton>
           <ListItemButton onClick={() => { navigate(routes.Validacion_Productos_Servicios); setDrawerOpen(false); }}>
             <ListItemText primary="Validación Productos y Servicios" />

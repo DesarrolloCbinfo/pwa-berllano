@@ -435,7 +435,15 @@ const handleAplicarDescuento = () => {
       }}
       renderDetailPanel={({ row }) => {
         const insumos = row.original.insumos || [];
-        if (insumos.length === 0) return null;
+        if (insumos.length === 0) {
+          return (
+            <Box sx={{ p: 1.5, backgroundColor: 'grey.50' }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
+                Este renglón no tiene insumos asociados
+              </Typography>
+            </Box>
+          );
+        }
         
         return (
           <Box sx={{ p: 2, backgroundColor: 'grey.50' }}>
@@ -536,8 +544,14 @@ const handleAplicarDescuento = () => {
           overflowX: 'auto',
         }
       }}
+      enableColumnPinning={true}
       initialState={{
         density: "compact",
+        columnPinning: {
+          left: isMobile
+            ? ['mrt-row-expand', 'clave_prod', 'd_producto']
+            : ['mrt-row-expand', 'd_estilista', 'hora', 'clave_prod', 'd_producto'],
+        },
         columnSizing: {
           clave_prod: 80,
           d_producto: 250,
