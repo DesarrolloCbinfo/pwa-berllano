@@ -63,6 +63,23 @@ export interface IRecursoResuelto {
   caja: number;
 }
 
+// Resultado de resolver un recurso con diagnostico: explica por que no se
+// pudo resolver en vez de devolver un null opaco.
+export type MotivoFalloResolucion =
+  | "ok"
+  | "error-sincronizacion"
+  | "sin-recursos"
+  | "sin-equipo"
+  | "equipo-sin-recurso";
+
+export interface IResolucionDetallada {
+  recurso: IRecursoResuelto | null;
+  motivo: MotivoFalloResolucion;
+  mensaje: string;
+  idEmpresaActiva: number | null;
+  idSucursalActiva: number | null;
+}
+
 // Contrato de POST /api/terminal/cobro del worker (respuesta resumida).
 export interface ICobroTerminalResumen {
   aprobada: boolean;

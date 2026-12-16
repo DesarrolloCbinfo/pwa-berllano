@@ -36,8 +36,19 @@ import useConsumoWorker from "../../hooks/useConsumoWorker";
 import useConsumoApi from "../../hooks/useConsumoApi";
 import type { IRecursoWorker, TipoRecursoWorker } from "../../interfaces/workerInterfaces";
 
-const WORKER_KEY = import.meta.env.VITE_WORKER_KEY ?? "CAMBIAR_EN_INSTALACION";
-const TIPOS_RECURSO: TipoRecursoWorker[] = ["Tickets", "Documentos"];
+const WORKER_KEY = import.meta.env.VITE_WORKER_KEY ?? "key";
+const TIPOS_RECURSO: TipoRecursoWorker[] = [
+  "Tickets",
+  "Documentos",
+  "LectorHuella",
+];
+
+// Recursos que NO son impresoras: no se les pide una "impresora" en el
+// worker, solo el nombre del dispositivo (p.ej. el lector de huella).
+const RECURSOS_SIN_IMPRESORA: TipoRecursoWorker[] = ["LectorHuella"];
+
+const esRecursoSinImpresora = (tipo: TipoRecursoWorker): boolean =>
+  RECURSOS_SIN_IMPRESORA.includes(tipo);
 
 interface EstadoEquipo {
   enLinea: boolean | null; // null = verificando
@@ -164,8 +175,15 @@ export default function SelectorRecursosWorkerModal() {
 
   const guardarRecurso = async () => {
     const target = resolverWorkerForm();
-    if (!formEquipo.trim() || !target || !formImpresora.trim()) {
-      Swal.fire({ icon: "warning", title: "Completa equipo, worker (IP:puerto) e impresora" });
+    const sinImpresora = esRecursoSinImpresora(formRecurso);
+
+    if (!formEquipo.trim() || !target || (!sinImpresora && !formImpresora.trim())) {
+      Swal.fire({
+        icon: "warning",
+        title: sinImpresora
+          ? "Completa equipo y worker (IP:puerto)"
+          : "Completa equipo, worker (IP:puerto) e impresora",
+      });
       return;
     }
 
@@ -181,7 +199,9 @@ export default function SelectorRecursosWorkerModal() {
         IpWorker: target.ip,
         HostWorker: worker?.hostWorker ?? null,
         Puerto: target.puerto,
-        NombreDispositivoLocal: formImpresora.trim(),
+        NombreDispositivoLocal: sinImpresora
+          ? formImpresora.trim() || formRecurso
+          : formImpresora.trim(),
         Activo: true,
       });
 
@@ -376,7 +396,16 @@ export default function SelectorRecursosWorkerModal() {
                 }}
               />
             )}
-            {cargandoImpresoras ? (
+            {esRecursoSinImpresora(formRecurso) ? (
+              <TextField
+                size="small"
+                label="Nombre del dispositivo en el worker"
+                placeholder='Ej. "LectorHuella_Caja1"'
+                value={formImpresora}
+                onChange={(e) => setFormImpresora(e.target.value)}
+                helperText="Nombre con el que el worker identifica el lector (opcional)"
+              />
+            ) : cargandoImpresoras ? (
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                 <CircularProgress size={14} />
                 <Typography variant="caption">Consultando impresoras del worker…</Typography>

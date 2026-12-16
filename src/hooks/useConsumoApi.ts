@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
+import { API_CENTRAL_BASE_URL } from "../config/apiUrls";
 
 type token = {
   claveDepartamento: number;
@@ -38,8 +39,9 @@ const useConsumoApi = () => {
   };
 
 const consumoApi = axios.create({
-    // baseURL: "http://127.0.0.1:8079/",
-    baseURL: "http://127.0.0.1:8079/",
+    // Misma URL que usa el store de recursos worker (src/config/apiUrls.ts),
+    // para que leer y escribir recursos nunca apunten a servidores distintos.
+    baseURL: `${API_CENTRAL_BASE_URL}/`,
     headers: {
       "Content-Type": "application/json",
     },

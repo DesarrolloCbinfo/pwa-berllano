@@ -54,6 +54,7 @@ import useConsumoApi from '../../../hooks/useConsumoApi';
 import useConsumoWorker from '../../../hooks/useConsumoWorker';
 import useSession from '../../../hooks/useSession';
 import { useWorkerStore } from '../../../context/useWorkerStore';
+import SelectorRecursosWorkerModal from '../../../components/POS/SelectorRecursosWorkerModal';
 import { IUsuario } from '../../../interfaces/IUsuario';
 import { useSessionContext } from '../../../context/SessionProvider'; // <--- Importamos la sesión
 
@@ -1584,6 +1585,10 @@ export default function CatTrabajadores() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Selector de caja/equipo: permite elegir (o registrar) el equipo que
+          tiene el lector de huella asignado. */}
+      <SelectorRecursosWorkerModal />
     </Box>
   </>
   );

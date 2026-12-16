@@ -11,7 +11,7 @@ import type {
 } from "../interfaces/workerInterfaces";
 import { useWorkerStore } from "../context/useWorkerStore";
 
-const WORKER_KEY = import.meta.env.VITE_WORKER_KEY ?? "CAMBIAR_EN_INSTALACION";
+const WORKER_KEY = import.meta.env.VITE_WORKER_KEY ?? "key";
 const TIMEOUT_MS_DEFAULT = 30_000;
 // El pinpad puede tardar ~60s esperando la tarjeta antes de responder.
 const TIMEOUT_MS_TERMINAL = 90_000;
@@ -204,20 +204,34 @@ const ejecutarPeticionWorker = async <T = any>(
 
 export const useConsumoWorker = () => {
   const resolverRecurso = useWorkerStore((s) => s.resolverRecurso);
+  const resolverRecursoDetallado = useWorkerStore(
+    (s) => s.resolverRecursoDetallado
+  );
 
   const resolverYMostrar = useCallback(
     (tipo: TipoRecursoWorker, mostrarAviso = true): IRecursoResuelto | null => {
-      const resuelto = resolverRecurso(tipo);
-      if (!resuelto && mostrarAviso) {
+      // Se usa la version detallada para poder explicar la causa real del
+      // fallo en vez de un generico "Selecciona una caja".
+      const detalle = resolverRecursoDetallado(tipo);
+      if (detalle.recurso) return detalle.recurso;
+
+      if (mostrarAviso) {
         Swal.fire({
-          icon: "info",
-          title: "Selecciona una caja",
-          text: "No hay un equipo/worker configurado para esta operación. Elige la caja a utilizar.",
+          icon: detalle.motivo === "error-sincronizacion" ? "error" : "info",
+          title:
+            detalle.motivo === "error-sincronizacion"
+              ? "No se pudo consultar la API central"
+              : detalle.motivo === "sin-recursos"
+              ? "Sin recursos de worker"
+              : "Selecciona una caja",
+          text:
+            detalle.mensaje ||
+            "No hay un equipo/worker configurado para esta operación. Elige la caja a utilizar.",
         });
       }
-      return resuelto;
+      return null;
     },
-    [resolverRecurso]
+    [resolverRecursoDetallado]
   );
 
   const imprimirTicketWorker = useCallback(
